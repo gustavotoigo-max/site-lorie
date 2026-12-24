@@ -22,6 +22,8 @@ Site de vendas da **Lorié** ("De uma geração para outra."): WordPress + WooCo
 
 Cada guia tem no máximo 6 passos.
 
+**Documentação técnica completa** (arquitetura, módulos, dados, endpoints, fluxos, pendências): [docs/DOCUMENTACAO-TECNICA.md](docs/DOCUMENTACAO-TECNICA.md).
+
 ## O que o site faz
 
 | Pedido | Onde está |
