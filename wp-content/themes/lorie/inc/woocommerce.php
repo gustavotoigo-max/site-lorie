@@ -303,3 +303,10 @@ add_filter( 'woocommerce_checkout_fields', function ( $fields ) {
 	}
 	return $fields;
 }, 30 );
+
+/**
+ * Loja fechada ao público ("Em breve" no WooCommerce): troca a página padrão do WooCommerce pela
+ * página da marca. O WooCommerce continua decidindo quem vê (visitantes) e quem não vê (quem
+ * administra a loja ou tem o link de prévia); aqui só muda o visual. Vale para o modo "site inteiro".
+ */
+add_filter( 'coming-soon_template', fn() => LORIE_THEME_DIR . '/template-parts/em-breve.php', 99 );

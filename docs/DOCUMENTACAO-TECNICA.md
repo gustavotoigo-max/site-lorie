@@ -114,12 +114,14 @@ site-lorie/
 ├─ .env.example                    variáveis do Docker (copiar para .env)
 ├─ docker-compose.yml              alternativa ao Local: mariadb + wordpress:php8.3 + mailpit
 ├─ .gitattributes                  fim de linha sempre LF
+├─ .github/workflows/publicar.yml  publicação automática: a cada mudança na main, envia tema e plugin para a hospedagem por FTP cifrado (dados de acesso nos Secrets do GitHub)
 ├─ package.json                    ferramentas de build (esbuild, swiper); node_modules/ não é versionado
 ├─ scripts/
 │  ├─ build.mjs                    minifica main.css/main.js e gera o Swiper sob medida
 │  ├─ swiper-entry.js / .css       entradas do build do Swiper
 │  ├─ gerar-zips.py                build + gera instalar/*.zip
 │  ├─ copia-de-seguranca.sh        cópia do banco e das fotos do site de testes, numa pasta fora do repositório
+│  ├─ vigiar-dns.sh                consulta o Registro.br a cada 5 minutos e avisa quando o domínio passa a apontar para a hospedagem
 │  ├─ sincronizar-local.mjs        build + copia tema e plugin para o site do Local
 │  ├─ wp-local.sh                  WP-CLI no site do Local (usa o PHP do Local)
 │  ├─ testar-pagamentos.php        teste automático dos pagamentos (Mercado Pago simulado), via WP-CLI
