@@ -6,7 +6,7 @@ Antes de começar, tenha à mão os dois pacotes de instalação, que ficam na p
 - `lorie-core.zip` — o plugin
 - `lorie-tema.zip` — o tema
 
-> Não descompacte: o WordPress recebe o .zip direto. (Para gerar de novo depois de alterar o código: `scripts/gerar-zips.sh`.)
+> Não descompacte: o WordPress recebe o .zip direto. (Para gerar de novo depois de alterar o código: `python scripts/gerar-zips.py`.)
 
 ---
 

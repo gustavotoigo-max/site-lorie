@@ -35,8 +35,6 @@ class Lorie_Orders {
 		// Cliente: rastreio, linha do tempo e WhatsApp.
 		add_action( 'woocommerce_thankyou', array( __CLASS__, 'thankyou_whatsapp' ), 5 );
 		add_action( 'woocommerce_order_details_before_order_table', array( __CLASS__, 'customer_timeline' ) );
-		add_action( 'woocommerce_order_status_lorie-shipped', array( __CLASS__, 'email_shipped' ), 10, 2 );
-		add_action( 'woocommerce_order_status_lorie-production', array( __CLASS__, 'email_production' ), 10, 2 );
 	}
 
 	public static function register_statuses() {
@@ -228,7 +226,9 @@ class Lorie_Orders {
 
 	public static function thankyou_whatsapp( $order_id ) {
 		$order = wc_get_order( $order_id );
-		if ( ! $order ) {
+		// Só agradece a compra depois do pagamento confirmado; antes disso, quem fala é o meio
+		// de pagamento (quadro do Pix direto ou aviso do Mercado Pago).
+		if ( ! $order || ! $order->is_paid() ) {
 			return;
 		}
 		?>
@@ -244,26 +244,5 @@ class Lorie_Orders {
 			</a>
 		</div>
 		<?php
-	}
-
-	private static function email_customer( $order, $heading, $html ) {
-		$mailer = WC()->mailer();
-		$body   = $mailer->wrap_message( $heading, $html );
-		$mailer->send( $order->get_billing_email(), $heading . ' — pedido nº ' . $order->get_order_number(), $body, array( 'Content-Type: text/html; charset=UTF-8' ) );
-	}
-
-	public static function email_production( $order_id, $order ) {
-		$name = $order->get_billing_first_name();
-		self::email_customer( $order, 'Sua peça entrou em produção', '<p>Oi, ' . esc_html( $name ) . '!</p><p>Boa notícia: a artesã já começou a produzir o seu pedido nº ' . esc_html( $order->get_order_number() ) . '. Avisaremos quando ele for enviado.</p>' );
-	}
-
-	public static function email_shipped( $order_id, $order ) {
-		$name     = $order->get_billing_first_name();
-		$tracking = $order->get_meta( '_lorie_tracking' );
-		$html     = '<p>Oi, ' . esc_html( $name ) . '!</p><p>Seu pedido nº ' . esc_html( $order->get_order_number() ) . ' foi enviado. 💛</p>';
-		if ( $tracking ) {
-			$html .= '<p>Código de rastreio: <strong>' . esc_html( $tracking ) . '</strong><br><a href="https://rastreamento.correios.com.br/app/index.php">Rastrear nos Correios</a></p>';
-		}
-		self::email_customer( $order, 'Seu pedido foi enviado', $html );
 	}
 }

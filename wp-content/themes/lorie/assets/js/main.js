@@ -17,11 +17,61 @@
 		if (!(data instanceof FormData)) Object.entries(data || {}).forEach(([k, v]) => body.append(k, v));
 		return fetch(wcUrl(ep), { method: 'POST', body, credentials: 'same-origin' }).then((r) => r.json());
 	}
-	function wpPost(action, form) {
-		const body = form instanceof FormData ? form : new FormData();
+	// As páginas podem vir do cache com um código de segurança (nonce) vencido:
+	// nesse caso o servidor recusa e o envio é refeito, uma vez, com um código novo.
+	function wpPost(action, form, retried) {
+		const body = new FormData();
+		if (form instanceof FormData) form.forEach((v, k) => { if (k !== 'action' && k !== 'nonce') body.append(k, v); });
 		body.append('action', action);
 		body.append('nonce', L.nonce);
-		return fetch(L.ajax, { method: 'POST', body, credentials: 'same-origin' }).then((r) => r.json());
+		return fetch(L.ajax, { method: 'POST', body, credentials: 'same-origin' })
+			.then((r) => r.text())
+			.then((t) => {
+				let r = null;
+				try { r = JSON.parse(t); } catch (e) {}
+				const stale = !r || r === -1 || (r.data && r.data.code === 'nonce');
+				if (stale && !retried) {
+					return fetch(wcUrl('lorie_nonce'), { credentials: 'same-origin' })
+						.then((n) => n.json())
+						.then((n) => { L.nonce = n.data.nonce; return wpPost(action, form, true); });
+				}
+				return r && typeof r === 'object' ? r : { success: false, data: {} };
+			});
+	}
+
+	/** Baixa um script ou estilo só quando for preciso (uma vez). */
+	const loaded = {};
+	function loadScript(src) {
+		if (!loaded[src]) loaded[src] = new Promise((ok, fail) => {
+			const s = document.createElement('script');
+			s.src = src;
+			s.onload = ok;
+			s.onerror = fail;
+			document.head.appendChild(s);
+		});
+		return loaded[src];
+	}
+	function loadStyle(href) {
+		if (loaded[href]) return;
+		loaded[href] = true;
+		const l = document.createElement('link');
+		l.rel = 'stylesheet';
+		l.href = href;
+		document.head.appendChild(l);
+	}
+	const lazy = L.lazy || {};
+	function needSwiper() {
+		if (window.Swiper) return Promise.resolve();
+		if (!lazy.swiperJs) return Promise.reject(new Error('swiper'));
+		loadStyle(lazy.swiperCss);
+		return loadScript(lazy.swiperJs);
+	}
+	function needVariations() {
+		if ($.fn.wc_variation_form) return Promise.resolve();
+		if (!lazy.variation) return Promise.reject(new Error('variation'));
+		window.wc_add_to_cart_variation_params = window.wc_add_to_cart_variation_params || lazy.variationParams;
+		window._wpUtilSettings = window._wpUtilSettings || { ajax: { url: L.ajax } };
+		return lazy.variation.reduce((p, src) => p.then(() => loadScript(src)), Promise.resolve());
 	}
 
 	/* ------------------------------------------------------------ Toast */
@@ -35,22 +85,11 @@
 		toastEl._t = setTimeout(() => toastEl.classList.remove('is-on'), 2800);
 	}
 
-	/* ------------------------------------------------------------ Rolagem suave */
-	let lenis = null;
-	if (!reduce && window.Lenis && !document.body.classList.contains('wp-admin')) {
-		lenis = new Lenis({ lerp: 0.11, smoothWheel: true });
-		const raf = (t) => { lenis.raf(t); requestAnimationFrame(raf); };
-		requestAnimationFrame(raf);
-		if (window.ScrollTrigger) lenis.on('scroll', ScrollTrigger.update);
-	}
-	const lockScroll = (on) => {
-		document.documentElement.classList.toggle('is-locked', on);
-		if (lenis) on ? lenis.stop() : lenis.start();
-	};
+	/* ------------------------------------------------------------ Rolagem (nativa do navegador) */
+	const lockScroll = (on) => document.documentElement.classList.toggle('is-locked', on);
 	function scrollToEl(el, offset) {
 		const y = el.getBoundingClientRect().top + window.scrollY - (offset || 0);
-		if (lenis) lenis.scrollTo(y, { duration: 1.1 });
-		else window.scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
+		window.scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
 	}
 
 	/* ------------------------------------------------------------ Cabeçalho */
@@ -65,7 +104,13 @@
 		}
 		lastY = y;
 	}
-	window.addEventListener('scroll', onScroll, { passive: true });
+	// No máximo uma atualização por quadro, para a rolagem não engasgar.
+	let ticking = false;
+	window.addEventListener('scroll', () => {
+		if (ticking) return;
+		ticking = true;
+		requestAnimationFrame(() => { ticking = false; onScroll(); });
+	}, { passive: true });
 	onScroll();
 
 	/* ------------------------------------------------------------ Menu mobile */
@@ -89,6 +134,16 @@
 
 	/* ------------------------------------------------------------ Slider principal */
 	const heroEl = $1('[data-hero]');
+	if (heroEl) {
+		// As fotos dos slides seguintes só são baixadas depois que a página terminou de carregar.
+		const later = () => $$('img[data-src]', heroEl).forEach((img) => {
+			if (img.dataset.srcset) img.srcset = img.dataset.srcset;
+			img.src = img.dataset.src;
+			img.removeAttribute('data-src');
+		});
+		if (document.readyState === 'complete') setTimeout(later, 600);
+		else window.addEventListener('load', () => setTimeout(later, 600));
+	}
 	if (heroEl && window.Swiper) {
 		const slides = heroEl.querySelectorAll('.swiper-slide').length;
 		const progress = $1('[data-hero-progress]');
@@ -111,14 +166,7 @@
 				},
 			},
 		});
-		// Parallax suave da imagem ao rolar.
-		if (!reduce && window.gsap && window.ScrollTrigger) {
-			gsap.to(heroEl.querySelectorAll('.hero__media'), {
-				yPercent: 14,
-				ease: 'none',
-				scrollTrigger: { trigger: heroEl, start: 'top top', end: 'bottom top', scrub: true },
-			});
-		}
+		// O parallax da imagem ao rolar é feito em CSS (veja .hero__media no main.css).
 		window.LORIE_HERO = hero;
 	}
 	const scrollCue = $1('.hero__scroll');
@@ -152,12 +200,7 @@
 			navigation: { prevEl: '.pdp__arrow--prev', nextEl: '.pdp__arrow--next' },
 			thumbs: thumbs ? { swiper: thumbs } : undefined,
 		});
-		// Troca a foto quando a cliente escolhe uma variação com imagem própria.
-		$(document).on('found_variation', '.variations_form', (e, v) => {
-			if (!v || !v.image || !v.image.src) return;
-			const idx = $$('.pdp__slide img', pdpMain).findIndex((img) => (img.getAttribute('src') || '').split('?')[0] === v.image.src.split('?')[0]);
-			if (idx >= 0) main.slideTo(idx);
-		});
+		pdpMain._swiper = main; // usado por showOptionPhoto()
 		// Zoom: abre a foto grande num visualizador simples.
 		pdpMain.addEventListener('click', (e) => {
 			const a = e.target.closest('[data-zoom]');
@@ -174,20 +217,26 @@
 	}
 
 	/* ------------------------------------------------------------ Animações de entrada */
-	if (!reduce && window.gsap && window.ScrollTrigger) {
-		gsap.registerPlugin(ScrollTrigger);
-		ScrollTrigger.batch('[data-reveal]', {
-			start: 'top 88%',
-			once: true,
-			onEnter: (els) => gsap.fromTo(els, { y: 34, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.9, ease: 'power3.out', stagger: 0.09, overwrite: true }),
+	// Só anima o que está abaixo da primeira tela: o que já aparece ao abrir nunca fica escondido.
+	if (!reduce && 'IntersectionObserver' in window) {
+		const io = new IntersectionObserver((entries) => {
+			let i = 0;
+			entries.forEach((en) => {
+				if (!en.isIntersecting) return;
+				const el = en.target;
+				io.unobserve(el);
+				el.style.setProperty('--rv', i++);
+				el.classList.add('is-in');
+				// Terminada a entrada, o elemento volta ao normal (sem atrasar os efeitos de passar o mouse).
+				setTimeout(() => { el.classList.remove('rv', 'is-in'); el.style.removeProperty('--rv'); }, 1500 + i * 80);
+			});
+		}, { rootMargin: '0px 0px -8% 0px', threshold: 0.01 });
+		const vh = window.innerHeight;
+		$$('[data-reveal], .products > .product-card, .product-carousel .product-card').forEach((el) => {
+			if (el.getBoundingClientRect().top < vh) return;
+			el.classList.add('rv');
+			io.observe(el);
 		});
-		ScrollTrigger.batch('.products > .product-card, .product-carousel .product-card', {
-			start: 'top 92%',
-			once: true,
-			onEnter: (els) => gsap.fromTo(els, { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.8, ease: 'power3.out', stagger: 0.07, overwrite: true }),
-		});
-		document.documentElement.classList.add('has-motion');
-		window.addEventListener('load', () => ScrollTrigger.refresh());
 	}
 
 	/* ------------------------------------------------------------ Catálogo: chips com destaque da seção visível */
@@ -310,6 +359,7 @@
 				return;
 			}
 			renderCart(r.data);
+			document.dispatchEvent(new CustomEvent('lorie:added', { detail: r.data }));
 			closeModal();
 			toast(L.i18n.added);
 			openDrawer();
@@ -350,6 +400,7 @@
 				return toast((r.data && r.data.message) || L.i18n.error, 'error');
 			}
 			renderCart(r.data);
+			document.dispatchEvent(new CustomEvent('lorie:added', { detail: r.data }));
 			toast(L.i18n.added);
 			openDrawer();
 		});
@@ -372,18 +423,55 @@
 			fetch(wcUrl('lorie_quick') + '&id=' + encodeURIComponent(q.dataset.quick), { credentials: 'same-origin' })
 				.then((r) => r.json())
 				.then((r) => {
+					if (!r.success) throw new Error('quick');
+					const d = r.data;
+					// Slider e script de cor/tamanho são baixados só agora, na primeira compra rápida.
+					if (d.tpl && !document.getElementById('tmpl-variation-template')) document.body.insertAdjacentHTML('beforeend', d.tpl);
+					return (d.variable ? needVariations() : Promise.resolve()).then(() => d);
+				})
+				.then((d) => {
 					q.classList.remove('is-loading');
-					if (!r.success) return;
-					modalBody.innerHTML = r.data.html;
+					modalBody.innerHTML = d.html;
 					modal.hidden = false;
 					lockScroll(true);
 					requestAnimationFrame(() => modal.classList.add('is-open'));
 					initProductForm(modalBody);
 					const sw = $1('[data-qv-swiper]', modalBody);
-					if (sw && window.Swiper) new Swiper(sw, { pagination: { el: sw.querySelector('.swiper-pagination'), clickable: true } });
-				});
+					if (sw) needSwiper().then(() => { sw._swiper = new Swiper(sw, { pagination: { el: sw.querySelector('.swiper-pagination'), clickable: true } }); }).catch(() => {});
+				})
+				.catch(() => { q.classList.remove('is-loading'); toast(L.i18n.error, 'error'); });
 		}
 		if (e.target.closest('[data-modal-close]')) closeModal();
+	});
+
+	/* ------------------------------------------------------------ Foto e prazo de cada opção */
+	// Leva a galeria (da página da peça ou da compra rápida) até a foto ligada à cor escolhida.
+	function showOptionPhoto(form, imgId) {
+		if (!imgId) return;
+		const box = form.closest('.pdp, .qv');
+		const gal = box ? box.querySelector('[data-pdp-main], [data-qv-swiper]') : null;
+		if (!gal || !gal._swiper) return;
+		const idx = $$('.swiper-slide', gal).findIndex((s) => s.dataset.imgId === String(imgId));
+		if (idx >= 0) gal._swiper.slideTo(idx);
+	}
+	function setReadyLine(form, ready) {
+		const box = form.closest('.pdp');
+		const line = box ? box.querySelector('[data-ready-line]') : null;
+		if (line) line.textContent = ready === null ? line.dataset.initial : (ready ? line.dataset.ready : line.dataset.made);
+	}
+	$(document).on('found_variation', '.variations_form', function (e, v) {
+		if (!v) return;
+		showOptionPhoto(this, v.lorie_img);
+		setReadyLine(this, !!v.lorie_ready);
+	});
+	$(document).on('reset_data', '.variations_form', function () { setReadyLine(this, null); });
+	// Só a cor escolhida (sem o tamanho ainda) já basta para mostrar a foto daquela cor.
+	$(document).on('change', '.variations_form select[name="attribute_pa_cor"]', function () {
+		const form = this.closest('.variations_form');
+		const list = $(form).data('product_variations');
+		if (!this.value || !Array.isArray(list)) return;
+		const hit = list.find((v) => v.lorie_img && v.attributes && v.attributes.attribute_pa_cor === this.value);
+		if (hit) showOptionPhoto(form, hit.lorie_img);
 	});
 
 	/* ------------------------------------------------------------ Amostras de cor/tamanho + personalização */
@@ -643,13 +731,31 @@
 	});
 
 	/* ------------------------------------------------------------ Aviso de cookies */
+	// Com o Pixel do Meta ligado (data-cookie-mkt), o aviso vira uma escolha: aceitar ou só os essenciais.
+	// A escolha fica em "lorie_cookie_mkt" e é avisada pelo evento "lorie:consent".
 	const cookie = $1('[data-cookie]');
-	if (cookie && !store.get('lorie_cookie_ok', false)) {
-		setTimeout(() => { cookie.hidden = false; requestAnimationFrame(() => cookie.classList.add('is-on')); }, 1500);
-		$1('[data-cookie-ok]', cookie).addEventListener('click', () => {
+	if (cookie) {
+		const mkt = cookie.hasAttribute('data-cookie-mkt');
+		const show = () => { cookie.hidden = false; requestAnimationFrame(() => cookie.classList.add('is-on')); };
+		const pending = mkt ? store.get('lorie_cookie_mkt', null) === null : !store.get('lorie_cookie_ok', false);
+		if (pending) setTimeout(show, 1500);
+		cookie.addEventListener('click', (e) => {
+			const b = e.target.closest('[data-cookie-ok], [data-cookie-no]');
+			if (!b) return;
+			const yes = b.hasAttribute('data-cookie-ok');
 			store.set('lorie_cookie_ok', true);
+			if (mkt) {
+				store.set('lorie_cookie_mkt', yes ? 'yes' : 'no');
+				document.dispatchEvent(new CustomEvent('lorie:consent', { detail: { marketing: yes } }));
+			}
 			cookie.classList.remove('is-on');
 			setTimeout(() => (cookie.hidden = true), 300);
+		});
+		// "Cookies" no rodapé: reabre o aviso para a visitante mudar de ideia.
+		document.addEventListener('click', (e) => {
+			if (!e.target.closest('[data-cookie-open]')) return;
+			e.preventDefault();
+			show();
 		});
 	}
 

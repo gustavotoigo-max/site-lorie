@@ -81,6 +81,36 @@ class Lorie_Colors {
 			return (int) $term->term_id;
 		}
 		$res = wp_insert_term( $name, $tax );
-		return is_wp_error( $res ) ? 0 : (int) $res['term_id'];
+		if ( is_wp_error( $res ) ) {
+			return 0;
+		}
+		self::sort_sizes();
+		return (int) $res['term_id'];
+	}
+
+	/**
+	 * Põe os tamanhos na ordem em que se lê uma etiqueta (PP, P, M, G, GG… depois os números),
+	 * e não em ordem alfabética. Só grava o que mudou.
+	 */
+	public static function sort_sizes() {
+		$terms = get_terms( array( 'taxonomy' => wc_attribute_taxonomy_name( 'tamanho' ), 'hide_empty' => false, 'orderby' => 'term_id' ) );
+		if ( is_wp_error( $terms ) || ! $terms ) {
+			return;
+		}
+		$known = array( 'unico', 'u', 'rn', 'ppp', 'pp', 'p', 'm', 'g', 'gg', 'xg', 'xgg', 'g1', 'g2', 'g3', 'g4' );
+		$rank  = function ( $t ) use ( $known ) {
+			$pos = array_search( sanitize_title( remove_accents( $t->name ) ), $known, true );
+			$num = str_replace( ',', '.', $t->name );
+			if ( false !== $pos ) {
+				return array( 0, $pos );
+			}
+			return is_numeric( $num ) ? array( 1, (float) $num ) : array( 2, $t->term_id );
+		};
+		usort( $terms, fn( $a, $b ) => $rank( $a ) <=> $rank( $b ) );
+		foreach ( $terms as $i => $t ) {
+			if ( (string) get_term_meta( $t->term_id, 'order', true ) !== (string) $i ) {
+				update_term_meta( $t->term_id, 'order', $i );
+			}
+		}
 	}
 }

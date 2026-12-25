@@ -30,8 +30,9 @@ class Lorie_Leads {
 		$list = self::all();
 		$key  = strtolower( $email );
 		if ( ! isset( $list[ $key ] ) ) {
-			$list[ $key ] = array( 'email' => $email, 'date' => current_time( 'mysql' ) );
+			$list[ $key ] = array( 'email' => $email, 'date' => current_time( 'mysql' ), 'token' => wp_generate_password( 32, false ) );
 			update_option( self::OPTION, $list, false );
+			do_action( 'lorie_newsletter_subscribed', $email );
 		}
 		wp_send_json_success( array( 'message' => 'Pronto! Você vai receber nossas novidades. 💛' ) );
 	}
@@ -50,6 +51,38 @@ class Lorie_Leads {
 		}
 		fclose( $out ); // phpcs:ignore
 		exit;
+	}
+
+	/** Link pessoal para sair da lista (cria o código de quem se inscreveu antes de ele existir). */
+	public static function unsubscribe_url( $email ) {
+		$list = self::all();
+		$key  = strtolower( (string) $email );
+		if ( ! isset( $list[ $key ] ) ) {
+			return '';
+		}
+		if ( empty( $list[ $key ]['token'] ) ) {
+			$list[ $key ]['token'] = wp_generate_password( 32, false );
+			update_option( self::OPTION, $list, false );
+		}
+		return add_query_arg( 'lorie_sair', strtolower( $list[ $key ]['token'] ), home_url( '/' ) );
+	}
+
+	public static function email_by_token( $token ) {
+		if ( strlen( (string) $token ) < 20 ) {
+			return '';
+		}
+		foreach ( self::all() as $key => $row ) {
+			if ( ! empty( $row['token'] ) && hash_equals( strtolower( $row['token'] ), strtolower( (string) $token ) ) ) {
+				return $key;
+			}
+		}
+		return '';
+	}
+
+	public static function remove( $email ) {
+		$list = self::all();
+		unset( $list[ strtolower( (string) $email ) ] );
+		update_option( self::OPTION, $list, false );
 	}
 
 	public static function delete() {

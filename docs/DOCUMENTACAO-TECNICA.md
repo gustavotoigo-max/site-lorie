@@ -4,7 +4,7 @@
 >
 > - Repositório: https://github.com/gustavotoigo-max/site-lorie (público, branch `main`)
 > - Pasta local do dono: `C:\Projetos\Site Lorie` (tem a especificação de pagamentos, o PDF do logo e os .zip de instalação)
-> - Versão: **1.0.0**, de 18/10/2026. Esta documentação foi escrita em 23/12/2026.
+> - Versão: **1.2.0**, de 23/12/2026 (a 1.0.0 é de 18/10/2026).
 
 ---
 
@@ -46,7 +46,7 @@ O site foi pedido com estes 17 requisitos, e todos estão implementados:
 | 3 | Catálogo com subseções por tipo de produto, preço e botão de compra | `woocommerce/archive-product.php` + card `lorie_product_card()` |
 | 4 | Carrinho clássico, fluido e rápido, com "Continuar comprando" | Carrinho lateral via wc-ajax + página Carrinho clássica estilizada |
 | 5 | Estrutura de pagamento conforme o .md | `docs/especificacao-pagamentos.md`; `class-payments.php` e `class-refunds.php` |
-| 6 | Site profissional, com ferramentas avançadas de UX | Swiper, GSAP + ScrollTrigger, Lenis, compra rápida, busca instantânea, favoritos |
+| 6 | Site profissional, com ferramentas avançadas de UX | Sliders (Swiper), animações de entrada e parallax em CSS, compra rápida, busca instantânea, favoritos |
 | 7 | Página de admin no estilo de site de vendas | Menu **Lorié** com painel próprio (`class-admin.php`) |
 | 8 | Integração com WordPress para editar textos e fotos | Personalizador (painel "Lorié — textos e fotos") + CPT de slides |
 | 9 | Lugares para posts do Instagram | `class-instagram.php` (modo manual ou automático) |
@@ -54,7 +54,7 @@ O site foi pedido com estes 17 requisitos, e todos estão implementados:
 | 11 | Página de encomendas só para a dona | **Lorié › Encomendas** (`class-board.php`) |
 | 12 | Página de envios que gera imagem com os dados para os Correios e o logo | **Lorié › Envios** (`class-shipping.php` + canvas em `admin.js`) |
 | 13 | Coisas úteis não pedidas, mais instruções de banco, hospedagem e variáveis | Extras (seção 7) + `docs/04` e `docs/05` |
-| 14 | Sem pagamento oficial: pagamento fictício pelo código COMPREAQUI | `class-gateway-test.php` |
+| 14 | Pagamento: Mercado Pago (Pix e cartão), Pix direto e código de teste COMPREAQUI | `class-mercadopago.php`, `class-pix.php`, `class-gateway-*.php` |
 | 15 | Botão de WhatsApp | Botão flutuante, "Tirar dúvida" no produto, resumo do pedido após a compra |
 | 16 | A dona cria produtos com cores e tamanhos | **Lorié › Novo produto** (`class-products-admin.php`) |
 | 17 | Repositório público sem nada sensível | `.gitignore` e `docs/05` |
@@ -83,21 +83,23 @@ O site foi pedido com estes 17 requisitos, e todos estão implementados:
 
 ## 3. Tecnologias e versões
 
-- **PHP** 8.0+ (testado em 8.x); **WordPress** 6.5+ (testado em 6.8.3); **WooCommerce** 9+ (testado em 10.2.2). Banco MySQL/MariaDB em produção.
+- **PHP** 8.0+ (testado em 8.2); **WordPress** 6.5+ (testado em 6.8.3 e 7.2); **WooCommerce** 9+ (testado em 10.2.2 e 11.2.1). Banco MySQL/MariaDB em produção.
 - Cabeçalho do plugin: `Requires Plugins: woocommerce`, então o WordPress só ativa o plugin com o WooCommerce ativo.
 
 **Bibliotecas de front-end** (em `assets/vendor`):
 
 | Biblioteca | Versão | Uso | Onde |
 |---|---|---|---|
-| Swiper | 11.2.10 | Slider principal, carrosséis, galeria do produto, compra rápida | tema |
-| GSAP + ScrollTrigger | 3.15.0 | Animações de entrada e parallax do slider | tema |
-| Lenis | 1.3.27 | Rolagem suave | tema |
-| qrcode-generator | 1.4.4 | QR code da etiqueta de envio | plugin |
+| Swiper (build sob medida: núcleo + navigation, pagination, autoplay, effect-fade, thumbs) | 11.2.10 | Slider principal, carrosséis, galeria do produto, compra rápida | tema (`swiper-lorie.min.js/.css`, gerados por `scripts/build.mjs`) |
+| qrcode-generator | 1.4.4 | QR code da etiqueta de envio e do Pix direto | plugin |
 
-**Fontes** (auto-hospedadas, em `assets/fonts`, woff2, subset latin): **Cormorant Garamond** (títulos; 400/500/600 e itálico 400/500) e **Jost** (texto; 300 a 600). O plugin tem cópias de Jost 400/500/600 e Cormorant 500/600/500 itálico para o painel e a etiqueta.
+As animações de entrada (`IntersectionObserver` + CSS), o parallax do slider (CSS `animation-timeline`) e a rolagem (nativa) não usam biblioteca. GSAP, ScrollTrigger e Lenis foram removidos na 1.1.0 (veja `docs/09-desempenho.md`).
 
-**Serviço externo no navegador:** **ViaCEP** (`https://viacep.com.br/ws/{cep}/json/`) preenche o endereço pelo CEP. É gratuito e não usa chave.
+**Ferramentas de build** (só para desenvolver; o site não depende de Node): `esbuild` e `swiper` em `package.json`.
+
+**Fontes** (auto-hospedadas, em `assets/fonts`, woff2 variável, subset latin): **Cormorant Garamond** (títulos; pesos 300–700, normal e itálico) e **Jost** (texto; pesos 100–900). São 3 arquivos. O plugin tem cópias estáticas de Jost 400/500/600 e Cormorant 500/600/500 itálico para o painel e a etiqueta.
+
+**Serviços externos no navegador:** **ViaCEP** (`https://viacep.com.br/ws/{cep}/json/`) preenche o endereço pelo CEP; é gratuito e não usa chave. Com o Pixel do Meta configurado, e só depois de a visitante aceitar os cookies de divulgação, o navegador carrega `connect.facebook.net/en_US/fbevents.js` (seção 6.10).
 
 **Serviços externos no servidor:** Google OAuth (`accounts.google.com`, `oauth2.googleapis.com`) e, opcionalmente, a API do Instagram (`graph.instagram.com`).
 
@@ -111,7 +113,22 @@ site-lorie/
 ├─ .gitignore                      bloqueia wp-config, .env, uploads, *.sql, *.zip (menos instalar/), /vendor/ da raiz
 ├─ .env.example                    variáveis do Docker (copiar para .env)
 ├─ docker-compose.yml              alternativa ao Local: mariadb + wordpress:php8.3 + mailpit
-├─ scripts/gerar-zips.sh           gera dist/*.zip e copia para instalar/
+├─ .gitattributes                  fim de linha sempre LF
+├─ .github/workflows/publicar.yml  publicação automática: a cada mudança na main, envia tema e plugin para a hospedagem por FTP cifrado (dados de acesso nos Secrets do GitHub)
+├─ package.json                    ferramentas de build (esbuild, swiper); node_modules/ não é versionado
+├─ scripts/
+│  ├─ build.mjs                    minifica main.css/main.js e gera o Swiper sob medida
+│  ├─ swiper-entry.js / .css       entradas do build do Swiper
+│  ├─ gerar-zips.py                build + gera instalar/*.zip
+│  ├─ copia-de-seguranca.sh        cópia do banco e das fotos do site de testes, numa pasta fora do repositório
+│  ├─ vigiar-dns.sh                consulta o Registro.br a cada 5 minutos e avisa quando o domínio passa a apontar para a hospedagem
+│  ├─ sincronizar-local.mjs        build + copia tema e plugin para o site do Local
+│  ├─ wp-local.sh                  WP-CLI no site do Local (usa o PHP do Local)
+│  ├─ testar-pagamentos.php        teste automático dos pagamentos (Mercado Pago simulado), via WP-CLI
+│  ├─ testar-instagram.php         teste automático do catálogo do Meta, Pixel, aviso de cookies e página de links, via WP-CLI
+│  ├─ testar-emails.php            teste automático do fluxo de e-mails (nada é enviado de verdade), via WP-CLI
+│  ├─ telas-de-conferencia.php     conferência visual sem senha: copia as telas do painel e uma prévia de cada e-mail para o site de testes; sem o argumento "telas", cria também um acesso temporário de cliente (rodar com "limpar" ao terminar)
+│  └─ medir-alinhamento.js         mede no navegador o alinhamento de campos, botões e ícones de qualquer página (usado junto com o script acima)
 ├─ instalar/
 │  ├─ lorie-core.zip               plugin pronto para "Enviar plugin" no WordPress
 │  └─ lorie-tema.zip               tema pronto para "Enviar tema"
@@ -122,8 +139,12 @@ site-lorie/
 │  ├─ 04-hospedagem-e-dominio.md   hospedagem, domínio, banco, SMTP, backup
 │  ├─ 05-variaveis-e-seguranca.md  onde ficam segredos; o que nunca vai ao Git
 │  ├─ 06-uso-diario.md             rotina da artesã (encomendas → envio)
-│  ├─ 07-mercado-pago-proxima-versao.md
+│  ├─ 07-pagamentos.md             Pix direto e Mercado Pago: ligar, testar e colocar no ar
 │  ├─ 08-checklist-antes-de-publicar.md
+│  ├─ 09-desempenho.md             o que deixa a loja rápida, medições, cache na hospedagem
+│  ├─ 10-instagram-e-meta.md       link da bio, catálogo para o Instagram Shopping e Pixel do Meta
+│  ├─ 11-emails.md                 fluxo de e-mails da loja: o que sai, quando, como conferir e o que ajustar antes de publicar
+│  ├─ 12-fotos-dos-produtos.md     padrão das fotos (vitrine 4:5 em fundo creme e ambiente), como fotografar, como tratar um lote (`scripts/tratar-fotos.py`) e como cadastrar as peças com as fotos (`scripts/cadastrar-pecas.php`)
 │  ├─ especificacao-pagamentos.md  especificação original do dono (Mercado Pago, reembolso)
 │  └─ DOCUMENTACAO-TECNICA.md      este documento
 └─ wp-content/
@@ -134,27 +155,37 @@ site-lorie/
    │  │  ├─ class-settings.php     salvar Lorié › Configurações (+ sincroniza frete grátis)
    │  │  ├─ class-account.php      cadastro, link mágico, completar cadastro, campos BR no checkout
    │  │  ├─ class-google.php       login com Google (REST start/callback)
-   │  │  ├─ class-orders.php       status próprios, personalização, status financeiro, e-mails, timeline
-   │  │  ├─ class-payments.php     configurações de pagamento + histórico + config Mercado Pago
+   │  │  ├─ class-orders.php       status próprios, personalização, status financeiro, timeline
+   │  │  ├─ class-emails.php       fluxo de e-mails (cadastro, pagamento, produção, entrega, avisos da loja), modelo visual, tela E-mails
+   │  │  ├─ class-payments.php     configurações de pagamento, regra do meio ativo e histórico
+   │  │  ├─ class-mercadopago.php  Mercado Pago (API de Orders): checkout, webhook, conferência, reembolso
+   │  │  ├─ class-gateway-mercadopago.php  gateway WooCommerce "Pix ou cartão de crédito"
+   │  │  ├─ class-pix.php          Pix direto: copia e cola, página do pedido, "Aguardando Pix"
+   │  │  ├─ class-gateway-pix.php  gateway WooCommerce "Pix direto para a loja"
    │  │  ├─ class-gateway-test.php gateway WooCommerce "Código de pagamento" (COMPREAQUI)
    │  │  ├─ class-refunds.php      reembolso pelo painel (trava, estados, histórico)
    │  │  ├─ class-slides.php       CPT lorie_slide (slides do topo)
    │  │  ├─ class-colors.php       hex das cores (term meta) + criação de atributos/termos
    │  │  ├─ class-instagram.php    feed manual/automático + renovação do token
-   │  │  ├─ class-leads.php        newsletter (inscrição, CSV, remover)
+   │  │  ├─ class-social.php       vender pelo Instagram: catálogo do Meta (XML), Pixel, verificação do domínio, página "Links"
+   │  │  ├─ class-leads.php        newsletter (inscrição, CSV, remover, link pessoal para sair da lista)
    │  │  ├─ class-admin.php        menu Lorié, layout do painel, Painel, Pagamentos, Configurações, Instagram, Newsletter
    │  │  ├─ class-products-admin.php  lista e editor simplificado de produtos (gera variações)
    │  │  ├─ class-board.php        Encomendas (quadro + lista de produção)
    │  │  ├─ class-shipping.php     Envios (dados da etiqueta, cards)
    │  │  └─ class-installer.php    Assistente + `wp lorie setup`
+   │  ├─ templates/emails/         cabeçalho, rodapé e estilos da marca para os e-mails que continuam do WooCommerce
    │  ├─ assets/css/admin.css      visual do painel
    │  ├─ assets/js/admin.js        interações do painel + desenho da etiqueta
+   │  ├─ assets/js/pix.js          QR Code e botão de copiar do Pix direto (página do pedido)
+   │  ├─ assets/js/pixel.js        Pixel do Meta: só carrega a biblioteca depois do consentimento
    │  ├─ assets/img/logo-*.png     logos (circle, stack, wordmark, monogram, tagline)
    │  ├─ assets/fonts/, assets/vendor/qrcode.js
    │  └─ demo/*.jpg                24 imagens de exemplo (slides, peças, Instagram, "sobre")
    └─ themes/lorie/                VISUAL (≈2,1 MB)
       ├─ style.css                 cabeçalho do tema (estilos reais em assets/css/main.css)
       ├─ functions.php             carrega inc/*
+      ├─ inc/performance.php       o que cada página carrega (defer, remoções, WebP, carregamento sob demanda)
       ├─ inc/setup.php             supports, menus, tamanhos de imagem, scripts, meta OG, helpers
       ├─ inc/icons.php             lorie_icon(): ícones SVG
       ├─ inc/customizer.php        padrões e controles do Personalizador
@@ -163,12 +194,12 @@ site-lorie/
       ├─ header.php / footer.php   cabeçalho; rodapé + camadas (carrinho, busca, menu mobile, modal, WhatsApp, cookies)
       ├─ front-page.php            página inicial
       ├─ page.php / index.php / 404.php
-      ├─ page-templates/quem-somos.php, favoritos.php
+      ├─ page-templates/quem-somos.php, favoritos.php, link-bio.php
       ├─ template-parts/quick-view.php
       ├─ woocommerce/archive-product.php, content-product.php, content-single-product.php, myaccount/form-login.php
-      ├─ assets/css/main.css       design system + todo o CSS (≈860 linhas)
-      ├─ assets/js/main.js         todo o JS do site (≈660 linhas, depende de jQuery)
-      ├─ assets/img/               logos (inclui versões -light para fundo escuro)
+      ├─ assets/css/main.css       design system + todo o CSS (≈880 linhas); main.min.css é gerado
+      ├─ assets/js/main.js         todo o JS do site (≈720 linhas, depende de jQuery); main.min.js é gerado
+      ├─ assets/img/               logos em WebP (inclui versões -light para fundo escuro) + PNG do favicon e do og:image
       ├─ assets/fonts/, assets/vendor/
       └─ screenshot.png            miniatura em Aparência › Temas
 ```
@@ -187,9 +218,11 @@ Veja `docs/01-rodar-no-computador.md`. Em resumo:
 
 ### 5.2 Gerar os pacotes depois de mudar o código
 ```bash
-./scripts/gerar-zips.sh     # cria dist/lorie-core.zip e dist/lorie-tema.zip e copia para instalar/
+npm install                        # só na primeira vez (esbuild e swiper)
+python scripts/gerar-zips.py       # roda o build e grava instalar/lorie-core.zip e instalar/lorie-tema.zip
+node scripts/sincronizar-local.mjs # roda o build e copia tema e plugin direto para o site do Local
 ```
-Os zips de `instalar/` **são versionados de propósito**: as Releases do GitHub não puderam ser criadas na sessão de desenvolvimento. Ao atualizar no WordPress, enviar o zip de novo e escolher **"Substituir o atual pelo enviado"**.
+O build (`scripts/build.mjs`) gera `main.min.css`, `main.min.js` e `vendor/swiper-lorie.min.*`. Esses arquivos gerados são versionados, porque o site carrega os `.min` quando existem. Os zips de `instalar/` **são versionados de propósito**: as Releases do GitHub não puderam ser criadas na sessão de desenvolvimento. Ao atualizar no WordPress, enviar o zip de novo e escolher **"Substituir o atual pelo enviado"**.
 
 ### 5.3 Docker (opcional)
 `cp .env.example .env` (trocar as senhas) e `docker compose up -d`. O WordPress fica em `http://localhost:8080` e o Mailpit em `http://localhost:8025`. O tema e o plugin são montados direto das pastas do repositório. Esse caminho não foi testado de ponta a ponta (imagens Docker padrão).
@@ -255,7 +288,7 @@ Usar o **Live Link** do Local: endereço temporário com usuário e senha, que s
   - No cadastro, exige o consentimento com a Política de Privacidade.
 - **AJAX** (admin-ajax, nonce `lorie_front`):
   - `lorie_register`: valida tudo e recusa e-mail ou CPF repetidos. Cria o cliente com `wc_create_new_customer` e senha aleatória, grava o perfil, faz login e redireciona.
-  - `lorie_magic_link`: no máximo 1 envio por minuto por e-mail (transient `lorie_ml_*`). Gera um token de 48 caracteres hex, grava o **hash** e a validade de 20 minutos em `_lorie_magic` e envia o e-mail com o visual do WooCommerce. A resposta é sempre genérica, para não revelar se o e-mail existe.
+  - `lorie_magic_link`: no máximo 1 envio por minuto por e-mail (transient `lorie_ml_*`). Gera um token de 48 caracteres hex, grava o **hash** e a validade de 20 minutos em `_lorie_magic` e envia o e-mail `link_acesso` (seção 6.17). A resposta é sempre genérica, para não revelar se o e-mail existe.
   - `lorie_complete_profile` (só para quem está logado): usado por quem entrou com Google.
 - **Consumo do link:** em `init` (prioridade 5), `?lorie_magic={token}&u={id}&r={redirect}` verifica o hash e a validade, **apaga o token (uso único, também em tentativas inválidas)**, faz login e redireciona.
 - **Endpoint "Minha conta":** `completar-cadastro`. Aparece no menu enquanto o perfil está incompleto. O item "Downloads" é removido.
@@ -308,25 +341,50 @@ Usar o **Live Link** do Local: endereço temporário com usuário e senha, que s
 - **Para a cliente:**
   - Página de obrigado com um botão **"Enviar resumo do pedido no WhatsApp"**: o texto é montado pelo pedido e a cliente é quem envia.
   - Linha do tempo de 5 etapas em "Minha conta › Pedido", com o rastreio, se houver.
-- **E-mails:** ao entrar em `lorie-production` ("Sua peça entrou em produção") e em `lorie-shipped` ("Seu pedido foi enviado", com rastreio e link dos Correios).
+- **E-mails:** todos os avisos de pedido saem de `class-emails.php` (seção 6.17).
 
-### 6.5 `class-payments.php`: configurações de pagamento (especificação, seção 5)
+### 6.5 Pagamentos: configurações, Mercado Pago e Pix direto
+Três gateways do WooCommerce, todos controlados por **Lorié › Pagamentos**. No checkout aparecem nesta ordem: `lorie_mercadopago`, `lorie_pix`, `lorie_test`.
+
+**`class-payments.php` (configurações, especificação seção 5)**
 - **Opção `lorie_payment_settings`:**
 
-| Chave | Padrão |
-|---|---|
-| `pix_enabled` | true |
-| `credit_card_enabled` | true |
-| `max_installments` | 3 (de 1 a 12) |
-| `test_mode` | true |
-| `test_code` | `COMPREAQUI` |
-| `show_hint` | true |
+| Chave | Padrão | Uso |
+|---|---|---|
+| `mp_enabled` | false | Liga o Mercado Pago |
+| `pix_enabled` / `credit_card_enabled` | true | Meios aceitos dentro do Mercado Pago |
+| `max_installments` | 3 (de 1 a 12) | Máximo de parcelas no cartão |
+| `pix_direct_enabled` | false | Liga o Pix direto |
+| `pix_key_type`, `pix_key`, `pix_name`, `pix_city` | vazio | Chave e recebedor do Pix direto |
+| `test_mode`, `test_code`, `show_hint` | true, `COMPREAQUI`, true | Pagamento de teste |
 
-- **Regra:** a loja não pode ficar sem nenhuma forma de pagamento ativa; o salvamento é recusado com `lorie_msg=none`.
-- **Histórico:** `lorie_payment_log` guarda até 100 entradas (quando, quem, o que mudou).
-- Salvar também liga ou desliga o gateway de teste (`woocommerce_lorie_test_settings[enabled]`).
-- `Lorie_Payments::mercado_pago_payment_methods()` monta `excluded_payment_types` e `installments` para a futura preferência do Checkout Pro. Os nomes dos campos devem ser confirmados na documentação vigente do Mercado Pago.
-- **Dica no carrinho** (`woocommerce_before_cart`): "Loja em fase de testes… use o código COMPREAQUI".
+- **Regra:** `active_methods()` lista os meios que funcionam de verdade (ligados **e** configurados). Com a lista vazia o salvamento é recusado (`lorie_msg=none`). Mercado Pago ligado sem Pix e sem cartão também (`lorie_msg=mpnone`). Pix direto com chave inválida é salvo desligado, com aviso (`lorie_warn=pixkey`).
+- **Histórico:** `lorie_payment_log` guarda até 100 entradas (quando, quem, o que mudou). A troca de credenciais entra só como "Credenciais do Mercado Pago: … atualizado", sem o valor.
+- **Dica do código de teste no carrinho:** só aparece enquanto o teste for o único meio ativo.
+- **Página "pedido recebido"** de pedido sem pagamento: o texto do topo vira "Falta só o pagamento" e a mensagem de agradecimento com o WhatsApp só aparece depois de pago.
+
+**`class-mercadopago.php` + `class-gateway-mercadopago.php` (Checkout Pro pela API de Orders)**
+- **Credenciais:** constantes `LORIE_MP_ACCESS_TOKEN` e `LORIE_MP_WEBHOOK_SECRET` no `wp-config.php` têm prioridade; sem elas, valem os campos do painel, gravados na opção `lorie_mp_credentials`. O Access Token é conferido em `GET /users/me` antes de salvar. A tela nunca devolve os valores, só os 4 últimos caracteres.
+- **Abrir o checkout** (`checkout_url()`): `POST /v1/orders` com `type=online`, `processing_mode=manual`, `total_amount`, `external_reference=lorie-{id}`, `payer`, `items` (peças + frete; se os centavos não fecharem, um item único com o total) e `config`:
+  - `config.payment_method.not_allowed_types`: todos os tipos da conta (`GET /v1/payment_methods`, em cache por 12 h) menos `bank_transfer` (Pix) e `credit_card`, conforme o painel. `max_installments` vem do painel.
+  - `config.online`: `success_url`, `pending_url`, `failure_url` (página "pedido recebido" com `lorie_mp=ok|wait|fail`) e `auto_return=approved`.
+  - Cabeçalho `X-Idempotency-Key` = pedido + tentativa + "impressão digital" (total e regras).
+  - A cliente é redirecionada para `checkout_url`. O checkout aberto é reaproveitado por até 20 h; se o total ou as regras mudarem, o antigo é cancelado (`POST /v1/orders/{id}/cancel`) e outro é criado.
+- **Confirmação** (`apply()`, única função que marca o pedido como pago): sempre a partir de `GET /v1/orders/{id}`. Confere `external_reference`, `total_paid_amount` e a moeda; só então chama `payment_complete()`. Uma trava por pedido (`lorie_mp_lock_{id}`) evita duas confirmações simultâneas. Valor menor que o total deixa o pedido "aguardando" com alerta; pagamento num segundo checkout do mesmo pedido gera alerta de duplicidade.
+- **Quem dispara a consulta:**
+  - Webhook `…/wc-api/lorie_mp/` (evento *Order*): valida `x-signature` (HMAC-SHA256 de `id:{data.id em minúsculas};request-id:{x-request-id};ts:{ts};`) quando há assinatura secreta salva; assinatura inválida responde 401. O corpo do aviso não é usado.
+  - Volta da cliente à página "pedido recebido" (`template_redirect`), no máximo a cada 10 s.
+  - Reconferência agendada (Action Scheduler, gancho `lorie_mp_recheck`) em 10 min, 1 h, 6 h e 24 h.
+- **Reembolso:** `POST /v1/orders/{id}/refund` (corpo vazio = total) com `X-Idempotency-Key`. Se a resposta ainda não for `refunded`, grava `_lorie_refund_async = yes` e o pedido fica `refunding` até a consulta devolver `refunded`.
+- **Cancelamento:** pedido cancelado na loja cancela o checkout aberto no Mercado Pago.
+- **Registro técnico:** WooCommerce › Status › Logs › `lorie-mercadopago` (sem dados pessoais nem segredos).
+
+**`class-pix.php` + `class-gateway-pix.php` (Pix direto)**
+- Gera o BR Code estático do Banco Central (`payload()`): chave, nome (25) e cidade (15) sem acentos, valor do pedido, identificador `LORIE{id}` e CRC16-CCITT. O QR Code é desenhado no navegador por `assets/js/pix.js` com a `qrcode.js` do plugin.
+- `process_payment`: grava o código no pedido e põe o pedido em `on-hold` (reserva o estoque e dispara o e-mail `aguardando`, que traz o copia e cola impresso por `Lorie_Pix::email()`).
+- A página "pedido recebido", o pedido em Minha conta e o e-mail mostram as instruções enquanto o pedido estiver aguardando.
+- **Encomendas › Aguardando Pix:** AJAX `lorie_pix_action` (`do=confirm` chama `payment_complete()`; `do=cancel` cancela e devolve o estoque). Um segundo clique encontra o pedido resolvido e não faz nada.
+- `process_refund` só registra: a devolução é um Pix feito pela artesã no banco, e a janela de reembolso avisa disso.
 
 ### 6.6 `class-gateway-test.php`: pagamento fictício
 - **ID:** `lorie_test`. **Título:** "Código de pagamento". Suporta `products` e `refunds`.
@@ -346,7 +404,7 @@ Usar o **Live Link** do Local: endereço temporário com usuário e senha, que s
   1. Marca `refunding` e registra no histórico.
   2. Chama `wc_create_refund(refund_payment=true, restock_items=true)`.
   3. Em erro: `refund_failed` e mensagem de erro.
-  4. Em sucesso: `refunded`, ou continua `refunding` se o pedido tiver `_lorie_refund_async = yes` (reservado ao Mercado Pago com confirmação por webhook). Grava `_lorie_refund_id`.
+  4. Em sucesso: `refunded`, ou continua `refunding` se o pedido tiver `_lorie_refund_async = yes` (Mercado Pago ainda não confirmou; quem fecha é `Lorie_MercadoPago::apply()`). Grava `_lorie_refund_id`.
 
 ### 6.8 `class-slides.php`: slides do topo
 - **CPT `lorie_slide`:** não público; editado pelo menu Lorié. Suporta título, imagem destacada e atributos de página (campo Ordem).
@@ -364,8 +422,23 @@ Usar o **Live Link** do Local: endereço temporário com usuário e senha, que s
 - **Modo automático:** `graph.instagram.com/me/media`, com cache no transient `lorie_ig_feed` (1 hora; 10 minutos se vazio). Se falhar, cai no modo manual.
 - **Cron diário** `lorie_instagram_refresh`: renova o token de longa duração (`ig_refresh_token`).
 
+#### `class-social.php`: vender pelo Instagram
+Guia de uso: `docs/10-instagram-e-meta.md`. Opção **`lorie_social`**: `{pixel_id, domain_code, links: [{label, url}]}` (até 3 links). Nada aqui é segredo: o ID do Pixel é público. Não há API de Conversões (exigiria um token).
+
+- **Catálogo** em `/wc-api/lorie_catalogo/` (`Lorie_Social::feed_url()`), público, `X-Robots-Tag: noindex`. É RSS 2.0 com o namespace `g:` que o Gerenciador de Comércio do Meta lê como feed programado.
+  - **Itens:** produtos publicados e não ocultos; produto simples = 1 item; produto variável = 1 item por variação publicada, com `item_group_id` = id do produto, `color` (`pa_cor`) e `size` (`pa_tamanho`). `g:id` é sempre o **id do WooCommerce** (produto simples ou variação).
+  - **Campos:** `title`, `description` (resumo ou descrição, sem HTML), `link`, `image_link` (arquivo original em JPG/PNG, pois o site serve WebP e o Meta não aceita), até 5 `additional_image_link`, `availability`, `condition` = new, `price` / `sale_price` (`"159.90 BRL"`), `brand` (nome da loja), `product_type` (1ª categoria), `material` (`_lorie_material`).
+  - **Fora do catálogo:** sem foto ou sem preço. `catalog()` devolve `items`, `skipped` (mostrado no painel) e `odd_images` (fotos fora de JPG/PNG).
+  - **Cache:** transient `lorie_catalog_xml`, 15 min, apagado ao salvar produto/variação, mudar estoque ou mover para a lixeira.
+- **Pixel do Meta** (`assets/js/pixel.js`, `defer`): só é enfileirado com `pixel_id` preenchido e para quem **não** tem `manage_woocommerce`. O arquivo só cria `fbq` e busca a biblioteca do Meta quando `localStorage.lorie_cookie_mkt` é `"yes"`. O endereço da biblioteca passa pelo filtro `lorie_pixel_src` (os testes apontam para um substituto local).
+  - **Eventos:** `PageView` sempre; `ViewContent` na página da peça (`content_type` `product_group` + id do produto quando é variável); `AddToCart` pelo evento `lorie:added` do tema (dados vindos do filtro `lorie_added_to_cart_response`, na resposta de `wc-ajax=lorie_add`); `InitiateCheckout` no checkout com carrinho; `Purchase` na página "pedido recebido" com a chave certa, se o pedido está pago ou é Pix direto aguardando. A compra leva `eventID` `lorie-order-{id}` e uma marca em `localStorage` (`lorie_px_order_{id}`) para não repetir ao recarregar.
+- **Consentimento (tema):** o filtro `lorie_marketing_cookies` (verdadeiro com Pixel configurado) troca o aviso de cookies por uma escolha: *Aceitar* / *Só os essenciais*. `main.js` grava `lorie_cookie_mkt` (`"yes"`/`"no"`) e dispara `lorie:consent`; o link "Preferências de cookies" do rodapé (`data-cookie-open`) reabre o aviso. Recusar depois de aceitar chama `fbq('consent','revoke')` e, nas páginas seguintes, nada é carregado.
+- **Verificação do domínio:** `<meta name="facebook-domain-verification">` no `wp_head`. O campo aceita o código ou a linha `<meta …>` inteira.
+- **Página "Links":** criada uma vez no `admin_init` (id na opção `lorie_links_page`, slug `links`) com o modelo `page-templates/link-bio.php` do tema: botões (links extras, catálogo, encomenda personalizada e WhatsApp, Quem somos) e as 6 peças mais novas; do rodapé fica só a linha final (`body.is-linkbio`).
+
 ### 6.11 `class-leads.php`: newsletter
-- **Opção `lorie_newsletter`:** `{email_minusculo: {email, date}}`.
+- **Opção `lorie_newsletter`:** `{email_minusculo: {email, date, token}}`. O `token` (32 caracteres) identifica a pessoa no link de saída, sem expor o e-mail no endereço.
+- **Inscrição nova** dispara `lorie_newsletter_subscribed` (e-mail `newsletter`). `unsubscribe_url()`, `email_by_token()` e `remove()` atendem o link `/?lorie_sair=TOKEN`: a página pede confirmação e só remove no clique do botão (POST), porque programas de e-mail abrem links sozinhos.
 - **AJAX** `lorie_newsletter` para visitante ou logado; nonce `lorie_front`.
 - **admin-post:** `lorie_newsletter_csv` (exporta CSV) e `lorie_newsletter_delete`.
 
@@ -373,11 +446,18 @@ Usar o **Live Link** do Local: endereço temporário com usuário e senha, que s
 - **Lista** (`lorie-produtos`): grade com foto, filtro por categoria, busca, status, destaque, bolinhas de cor e estoque, mais Editar, Ver e Excluir (lixeira).
 - **Editor** (`lorie-produto`, ou `&id=` para editar):
   - Campos: nome, descrição curta, descrição completa (editor *teeny*), fotos (galeria com arrastar para reordenar; a primeira é a principal) e cores (marcar as existentes ou criar nova com hex).
-  - Também: tamanhos (marcar ou criar), visível na loja, destaque na home, aceita personalização, preço e preço promocional (formato BR, ex. `1.234,50`), categoria, estoque por opção (vazio = sob encomenda) e prazo de produção.
+  - Também: tamanhos (marcar ou criar), visível na loja, destaque na home, aceita personalização, preço e preço promocional gerais (formato BR, ex. `1.234,50`), categoria (escolher ou criar na hora), estoque (vazio = sob encomenda) e prazo de produção.
+  - **Opções da peça** (aparece quando há cor ou tamanho marcado; desenhada pelo `admin.js`): uma linha por combinação com preço, promoção, peças prontas e "Vender". Em branco, a linha usa o preço geral; estoque em branco é sob encomenda e `0` é esgotada. Acima da tabela, **Foto de cada cor**, escolhida entre as fotos da peça.
+  - **Detalhes da peça** (material, medidas, cuidados) e **Envio** (peso em gramas e pacote em cm), todos opcionais.
 - **Ao salvar** (`admin_post_lorie_save_product`):
-  - Sem cor e sem tamanho, o produto é **simples**. Com qualquer um dos dois, é **variável**: os atributos são montados e `sync_variations()` **cria uma variação para cada combinação cor × tamanho**, atualiza as existentes (preço e estoque iguais para todas) e **apaga as combinações que saíram**.
+  - Sem cor e sem tamanho, o produto é **simples**. Com qualquer um dos dois, é **variável**: os atributos são montados e `sync_variations()` **cria uma variação para cada combinação cor × tamanho**, atualiza as existentes e **apaga as combinações que saíram** (e as repetidas que surgem quando a peça deixa de ter cor ou tamanho).
+  - Cada cor/tamanho do formulário tem um *token* (`t<id>` para termos existentes, `n<número>` para os criados na hora); a tabela (`opt[cor|tamanho][…]`) e as fotos (`color_img[cor]`) apontam para ele.
+  - Linha com preço próprio usa só a sua promoção; linha sem preço herda preço e promoção gerais. "Vender" desligado grava a variação como `private` (a amostra aparece riscada no site). A foto da cor vira a imagem das variações daquela cor.
+  - Sem a tabela no envio (`opt` ausente), todas as variações recebem o preço e o estoque gerais; é o caminho usado pelo conteúdo de exemplo.
+  - Peso e medidas são convertidos para a unidade da loja (`wc_get_weight`, `wc_get_dimension`). Categoria nova (`new:Nome`) é criada e vai para o fim da ordem.
   - Converte simples ↔ variável quando necessário.
-- O link "Editor avançado" abre o editor padrão do WooCommerce (preço por variação, peso etc.).
+- `Lorie_Colors::sort_sizes()` grava a ordem dos tamanhos como numa etiqueta (Único, PP, P, M, G, GG…, depois os números); roda ao criar um tamanho e ao abrir o editor.
+- O link "Editor avançado" abre o editor padrão do WooCommerce, para o que a tela simplificada não cobre (ex.: descrição própria de uma variação).
 
 ### 6.13 `class-board.php`: Encomendas
 - **Colunas:** Novos (`processing`), Avaliar personalização (`lorie-review`), Em produção (`lorie-production`).
@@ -412,16 +492,32 @@ Usar o **Live Link** do Local: endereço temporário com usuário e senha, que s
 
 ---
 
+### 6.17 `class-emails.php`: fluxo de e-mails
+Guia de uso: `docs/11-emails.md`. A lista dos e-mails, com rótulo e momento de envio, está em `Lorie_Emails::flow()`; os textos, em `build()`.
+
+- **Substitui o WooCommerce:** os e-mails de `Lorie_Emails::REPLACED` (cliente e loja) ficam desligados por filtro, para nada chegar em dobro. Os que sobram (nota ao cliente, fatura) usam `templates/emails/email-header.php`, `email-footer.php` e `email-styles.php`, apontados pelo filtro `woocommerce_locate_template`.
+- **Gatilhos:** `woocommerce_created_customer` (boas-vindas, vale para formulário e Google), `woocommerce_order_status_changed` (pedido), `woocommerce_order_partially_refunded`, `lorie_newsletter_subscribed` e o link mágico (`Lorie_Account`). Regras que não estão óbvias no código:
+  - `on-hold` só avisa a cliente no Pix direto; no Mercado Pago esse status é conferência interna.
+  - `lorie-ready` só gera e-mail quando o frete é retirada.
+  - Loja: `loja_novo` uma vez por pedido (ao chegar em `on-hold`, `processing` ou `completed`); cancelamento só vira aviso se o pedido já tinha sido aceito, para o cancelamento automático de pedidos abandonados não encher a caixa.
+- **Uma vez só:** meta `_lorie_emails_sent` no pedido (`{marca: timestamp}`). O quadro permite voltar etapas; o e-mail não se repete.
+- **Lembrete de pagamento:** Action Scheduler, ação `lorie_email_reminder` (grupo `lorie`), agendada em `woocommerce_checkout_order_created`: +24 h no Pix direto, +20 min nos demais (antes do cancelamento automático de 60 min).
+- **Envio:** `dispatch()` monta e manda por `WC()->mailer()->send()`, com `Reply-To` no e-mail de contato. Avisos da loja vão para `email_contact` (ou o e-mail do administrador). Remetente: opções `woocommerce_email_from_name` / `_from_address`, editadas na tela.
+- **Modelo:** HTML em tabelas com estilo em cada elemento, 600 px, fundo creme, cartão branco, logo PNG do plugin. O texto de prévia usa `max-height:0`, porque o WooCommerce remove elementos com `display:none`. Fontes do site não são carregadas (programas de e-mail não aceitam); as miniaturas das peças são WebP.
+- **Opção `lorie_emails`:** `{chave: yes|no}`; ausente = ligado. `link_acesso` é sempre ligado.
+- **Tela** (`page()`), prévia (`admin-post.php?action=lorie_email_preview`) e teste (`lorie_email_test`, envia para quem está logado com o prefixo `[Teste]`), todos com `manage_woocommerce` e nonce. A prévia usa um pedido montado só na memória (`sample_order()`).
+
 ## 7. Tema `lorie`
 
 ### 7.1 `inc/setup.php`
 - **Supports:** title-tag, post-thumbnails, html5, custom-logo, responsive-embeds e woocommerce (miniatura de 600 px, imagem principal de 1100 px).
 - **Miniaturas forçadas em 4:5:** 600×750 e galeria 200×250. Tamanhos extras: `lorie-hero` (2400×1400) e `lorie-portrait` (900×1125, recortado).
 - **Menus:** `primary`, `footer_shop`, `footer_help`.
-- **Scripts:** Swiper, GSAP, ScrollTrigger, Lenis, `wc-add-to-cart-variation` (sempre, por causa da compra rápida) e `main.js`.
+- **Scripts** (todos com `defer`; detalhes em `inc/performance.php`): `main.js` em todas as páginas; Swiper só na página inicial e na do produto; `wc-add-to-cart-variation` só na página do produto. Na compra rápida, o `main.js` baixa o Swiper e o script de variações na hora (`LORIE.lazy`).
+- **Versão dos arquivos:** `lorie_asset()` usa o `.min` quando existe e a data de modificação como versão.
 - **`window.LORIE`** (localize): `ajax`, `wcAjax` (com `%%endpoint%%`), `nonce` (`lorie_front`), `cartUrl`, `checkout`, `freeMin`, `loggedIn` e os textos `i18n`.
 - **Cabeçalho da página:**
-  - Preload das 2 fontes principais e `theme-color`.
+  - Preload das 2 fontes variáveis principais e `theme-color`.
   - Meta description e Open Graph próprios, desligados se o Yoast ou o Rank Math estiverem ativos.
   - Favicon de reserva: o monograma.
 - **Helpers:**
@@ -454,12 +550,14 @@ Usar o **Live Link** do Local: endereço temporário com usuário e senha, que s
 
 ### 7.4 `assets/js/main.js` (jQuery + vanilla)
 - **Utilidades:** `wcPost`, `wpPost`, `toast`, `store` (localStorage com try/catch).
-- **Rolagem e cabeçalho:** Lenis (desligado se `prefers-reduced-motion`), `lockScroll` e cabeçalho que fica sólido depois de 40 px e se esconde ao rolar para baixo.
+- **Utilidades de carga:** `loadScript`/`loadStyle`, `needSwiper()` e `needVariations()` (baixam sob demanda); `wpPost` refaz o envio com um nonce novo (`wc-ajax=lorie_nonce`) quando a página veio do cache com o nonce vencido.
+- **Rolagem e cabeçalho:** rolagem nativa, `lockScroll` e cabeçalho que fica sólido depois de 40 px e se esconde ao rolar para baixo (uma atualização por quadro).
 - **Menu mobile:** abre com animação circular.
-- **Slider principal:** efeito fade de 1,3 s, autoplay de 6,5 s, contador 01/04, barra de progresso, setas, Ken Burns em CSS e parallax pelo GSAP.
+- **Slider principal:** efeito fade de 1,3 s, autoplay de 6,5 s, contador 01/04, barra de progresso, setas, Ken Burns e parallax em CSS. As fotos dos slides 2 em diante só são baixadas depois do `load`.
 - **Carrosséis:** de 1,25 a 4 slides visíveis, conforme a largura.
-- **Galeria do produto:** miniaturas, troca de foto ao escolher uma variação que tenha imagem e zoom em tela cheia.
-- **Animações:** `[data-reveal]` e cards entram com `ScrollTrigger.batch`.
+- **Galeria do produto:** miniaturas e zoom em tela cheia. Ao escolher uma cor que tem foto própria (`lorie_img` nos dados da variação), a galeria vai até essa foto, na página da peça e na compra rápida; sem foto própria, nada muda.
+- **Prazo por opção:** a linha "Pronta entrega / Produção em até N dias" acompanha a opção escolhida (`lorie_ready`).
+- **Animações:** `[data-reveal]` e cards abaixo da primeira tela entram com `IntersectionObserver` + classe `.rv` (CSS). O que já está visível ao abrir nunca é escondido.
 - **Catálogo:** os chips rolam até a seção e acendem conforme a seção visível (*scrollspy*).
 - **Carrinho lateral:** abrir e fechar, Esc, +/− com atraso de 380 ms e remoção animada.
 - **Adicionar ao carrinho:**
@@ -504,7 +602,10 @@ Usar o **Live Link** do Local: endereço temporário com usuário e senha, que s
 - **`content-single-product.php`:**
   - **Esquerda:** galeria fixa com setas e miniaturas.
   - **Direita:** categoria, título, preço, descrição curta, formulário (amostras + personalização + quantidade + botão), "Tirar dúvida pelo WhatsApp" e selos (feito à mão; pronta entrega ou prazo de produção; envio rastreado).
-  - **Abaixo:** acordeões (Descrição, Cores e tamanhos, Prazo/envio/trocas, Avaliações) e Relacionados.
+  - **Abaixo:** acordeões (Descrição, Detalhes da peça, Prazo/envio/trocas, Avaliações) e Relacionados.
+  - **Campos em branco não deixam vão:** sem descrição curta, descrição, detalhes ou cores/tamanhos, o bloco correspondente não é impresso, e a primeira seção que existir abre sozinha. Com uma foto só não há miniaturas; sem foto, entra o monograma num quadro menor (`.pdp--nophoto`). O bloco de preço/estoque da opção some quando está vazio.
+  - "Detalhes da peça" junta material, medidas e cuidados (`lorie_product_details()`) às cores e aos tamanhos. Peso e medidas do pacote não aparecem no site.
+  - Peça com preços diferentes entre as opções mostra "A partir de R$ X"; o selo de desconto usa o maior desconto entre elas.
 - **`myaccount/form-login.php`:** coluna escura com o logo e as vantagens, mais `Lorie_Account::shortcode_auth()`.
 - **`page.php`:** faixa de título (mostra "Pedido recebido" na página de obrigado), conteúdo em `.wc-page` para carrinho, checkout e conta, ou `.prose` para as demais.
 - **`quem-somos.php`:**
@@ -548,8 +649,10 @@ Modal (número, valor, meio, motivo e confirmação obrigatória) → `lorie_ref
 | `lorie_settings` | Configurações da loja (seção 6.1) |
 | `lorie_payment_settings` | Pagamentos (seção 6.5) |
 | `lorie_payment_log` | Histórico das alterações de pagamento (sem autoload) |
+| `lorie_mp_credentials` | Access Token, assinatura secreta e nome da conta do Mercado Pago (quando não estão no `wp-config.php`) |
 | `lorie_google_client_id` / `lorie_google_client_secret` | Credenciais Google (o segredo fica sem autoload) |
 | `lorie_instagram` / `lorie_instagram_token` | Feed / token |
+| `lorie_social` / `lorie_links_page` | Pixel do Meta, verificação do domínio e links extras / id da página "Links" |
 | `lorie_newsletter` | Inscritos |
 | `lorie_setup_done` | Data da última execução do assistente |
 | `lorie_shipping_done` | Zona de frete já criada |
@@ -567,13 +670,18 @@ Modal (número, valor, meio, motivo e confirmação obrigatória) → `lorie_ref
 | Pedido | `_lorie_pay_status` | Status financeiro |
 | Pedido | `_lorie_history` | `[{t, user, msg}]` |
 | Pedido | `_lorie_tracking` | Código de rastreio |
-| Pedido | `_lorie_payment_label` | "Código de teste" |
+| Pedido | `_lorie_payment_label` | Como foi pago: "Pix", "Cartão de crédito em 3x", "Pix direto", "Código de teste" |
+| Pedido | `_lorie_mp_order_id`, `_lorie_mp_orders`, `_lorie_mp_state`, `_lorie_mp_payments` | Order do Mercado Pago em uso, anteriores, último estado e transações |
+| Pedido | `_lorie_pix_code`, `_lorie_pix_key`, `_lorie_pix_name` | Copia e cola, chave e recebedor do Pix direto |
 | Pedido | `_lorie_refund_id` / `_lorie_refund_async` | Reembolso |
 | Pedido | `_billing_cpf`, `_billing_number`, `_billing_neighborhood`, `_shipping_number`, `_shipping_neighborhood` | Campos BR (gravados pelo checkout) |
 | Item do pedido | `Personalização` (visível) | Texto da cliente |
 | Item do pedido | `_lorie_done` | Peça feita (Encomendas) |
 | Produto | `_lorie_production_days` | Prazo próprio |
 | Produto | `_lorie_allow_custom` | yes / no |
+| Produto | `_lorie_material`, `_lorie_measures`, `_lorie_care` | Detalhes opcionais mostrados na página da peça |
+| Produto variável | `_lorie_base_price`, `_lorie_base_sale` | Preço e promoção gerais (as opções em branco usam estes) |
+| Termo `pa_tamanho` | `order` | Ordem de etiqueta, gravada por `Lorie_Colors::sort_sizes()` |
 | Produto / anexo | `_lorie_demo` | Criado pelo conteúdo de exemplo |
 | Usuário | `billing_*` e `shipping_*`, incluindo `billing_cpf` (só dígitos), `billing_number`, `billing_neighborhood` | Perfil |
 | Usuário | `lorie_google_sub` | Vínculo com o Google |
@@ -592,11 +700,11 @@ Modal (número, valor, meio, motivo e confirmação obrigatória) → `lorie_ref
 
 | Tipo | Nome | Quem pode | Nonce |
 |---|---|---|---|
-| wc-ajax | `lorie_cart`, `lorie_add`, `lorie_qty`, `lorie_quick`, `lorie_search`, `lorie_wishlist` | Público | — (o carrinho é da sessão) |
+| wc-ajax | `lorie_cart`, `lorie_add`, `lorie_qty`, `lorie_quick`, `lorie_search`, `lorie_wishlist`, `lorie_nonce` | Público | — (o carrinho é da sessão) |
 | admin-ajax | `lorie_register`, `lorie_magic_link`, `lorie_newsletter` | Público | `lorie_front` |
 | admin-ajax | `lorie_complete_profile` | Logado | `lorie_front` |
 | admin-ajax | `lorie_order_status`, `lorie_item_done`, `lorie_refund` | `manage_woocommerce` | `lorie_admin` |
-| admin-post | `lorie_save_settings`, `lorie_save_payments`, `lorie_save_instagram`, `lorie_save_product`, `lorie_trash_product`, `lorie_newsletter_csv`, `lorie_newsletter_delete` | `manage_woocommerce` / `edit_products` | sim |
+| admin-post | `lorie_save_settings`, `lorie_save_payments`, `lorie_save_instagram`, `lorie_save_social`, `lorie_save_product`, `lorie_trash_product`, `lorie_newsletter_csv`, `lorie_newsletter_delete` | `manage_woocommerce` / `edit_products` | sim |
 | admin-post | `lorie_setup` | `manage_options` | sim |
 | REST | `GET /wp-json/lorie/v1/google/start`, `/google/callback` | Público | `state` OAuth |
 | Query | `/?lorie_magic=TOKEN&u=ID&r=URL` | Público | token de uso único |
@@ -621,8 +729,9 @@ Menu de topo **Lorié** (ícone de coração, posição 2). O contador mostra os
 | Envios | `lorie-envios` | idem | Seção 6.14 |
 | Produtos / Novo produto | `lorie-produtos` / `lorie-produto` | idem | Seção 6.12 |
 | Slides do topo | `edit.php?post_type=lorie_slide` | idem | CPT |
-| Instagram | `lorie-instagram` | idem | Modo, token, 9 espaços com foto + link |
-| Pagamentos | `lorie-pagamentos` | idem | Pix, cartão e parcelas ("próxima versão"), pagamento de teste + código + dica, histórico |
+| Instagram | `lorie-instagram` | idem | Vender pelo Instagram (endereço do catálogo e itens de fora, verificação do domínio, ID do Pixel, link da bio e links extras) e fotos da página inicial (modo, token, 9 espaços com foto + link) |
+| E-mails | `lorie-emails` | idem | Cada e-mail do fluxo com liga/desliga, "Ver como fica" e "Enviar teste"; nome e e-mail do remetente (seção 6.17) |
+| Pagamentos | `lorie-pagamentos` | idem | Meios ativos hoje, Mercado Pago (conexão, Pix, cartão, parcelas, endereço dos avisos), Pix direto (chave e recebedor), pagamento de teste, histórico |
 | Newsletter | `lorie-newsletter` | idem | Lista, remover, baixar CSV |
 | Configurações | `lorie-config` | idem | Loja, remetente, Google (mostra a URI de callback); alerta se o WhatsApp ainda for o provisório |
 | Textos e fotos do site | `customize.php?autofocus[panel]=lorie_panel` | edit_theme_options | Personalizador |
@@ -713,13 +822,14 @@ Painel **"Lorié — textos e fotos"**. Os padrões ficam em `lorie_mod_defaults
 - **Nunca no Git:**
   - `wp-config.php` (banco + salts).
   - `.env`, uploads e `*.sql`.
-  - Segredo do Google, token do Instagram e, no futuro, chaves do Mercado Pago (essas ficarão no `wp-config`: `LORIE_MP_ACCESS_TOKEN` e `LORIE_MP_WEBHOOK_SECRET`).
+  - Segredo do Google, token do Instagram e credenciais do Mercado Pago (no banco, pelo painel, ou no `wp-config`: `LORIE_MP_ACCESS_TOKEN` e `LORIE_MP_WEBHOOK_SECRET`).
 - **Campos de segredo** no painel nunca mostram o valor salvo: aparecem `••••`, e salvar com `••••` não sobrescreve.
 - **Todos os formulários e AJAX** usam nonce + verificação de capacidade. As entradas são sanitizadas (`sanitize_*`, `wc_clean`, `absint`) e as saídas escapadas (`esc_*`, `wp_kses_post`).
 - **Redirecionamentos:** `wp_validate_redirect`/`wp_safe_redirect`. A única exceção é o redirecionamento ao Google, que é intencional.
 - **Link mágico:** o token só fica salvo em forma de hash, vale 20 minutos, é de uso único, tem limite de envio e a resposta não revela se o e-mail existe.
 - **OAuth:** `state` de uso único e validação do `aud`, do `iss` e do `email_verified`.
 - **Pagamento de teste:** `hash_equals` na comparação do código e pedido idempotente.
+- **Mercado Pago:** nenhum dado de cartão passa pelo site; o Access Token só é usado no servidor; o pedido só é pago após consulta à API; webhook com assinatura conferida por `hash_equals`.
 - **LGPD:**
   - Consentimento registrado no cadastro.
   - Política de privacidade e página de trocas criadas com textos-base marcados "[Revise este texto]" (incluem o direito de arrependimento de 7 dias do art. 49 do CDC).
@@ -757,7 +867,15 @@ Painel **"Lorié — textos e fotos"**. Os padrões ficam em `lorie_mod_defaults
 - **Link mágico:** o primeiro uso entra; o segundo é recusado.
 - **Personalizador:** carrega sem erros. Nenhuma página com rolagem horizontal no mobile e nenhum aviso de PHP vindo do código Lorié.
 
-**Como testar de novo:** seguir `docs/01`, fazer uma compra com COMPREAQUI e percorrer `docs/06` (rotina da artesã).
+**Na versão 1.1.0 e seguintes** (site do Local, WordPress 7.2 e WooCommerce 11.2.1, navegador em 1024 px e 375 px): página inicial, catálogo, compra rápida de produto variável (com download sob demanda do Swiper e do script de variações), página do produto, adicionar ao carrinho, carrinho lateral, página do carrinho e newsletter com nonce vencido. Sem erros no console. Não foram testados nesta versão: checkout completo, painel da artesã e Personalizador.
+
+**Editor de produto com opções** (mesmo ambiente): gravação pela função da tela (`Lorie_Products_Admin::save()` via WP-CLI) de uma peça com 3 cores × 3 tamanhos, conferindo preço, promoção, estoque, "Vender", foto por cor, cor e categoria criadas na hora, peso e medidas; reabertura da tela com os mesmos valores; regravação sem a tabela e sem tamanhos (3 variações, nenhuma sobrando); peça antiga abrindo com as linhas em branco. A tela foi conferida numa cópia estática (tabela, fotos por cor, preencher todas, nova cor/categoria). No site: troca de foto por cor, preço e disponibilidade por opção, opção desligada, adicionar ao carrinho com o preço da opção, compra rápida, peça sem foto e sem textos, em 1280 px e 375 px. Não testado: a tela dentro do painel com login (envio de fotos pela biblioteca de mídia).
+
+**Pagamentos** (mesmo ambiente): `scripts/testar-pagamentos.php` roda 69 verificações pelo WP-CLI com um Mercado Pago simulado dentro do teste (nenhuma chamada sai para a internet): código do Pix e CRC contra o exemplo do Banco Central, regras da tela de Pagamentos, pedido de Pix direto do checkout à confirmação e ao cancelamento, corpo do checkout do Mercado Pago, assinatura do webhook, valor divergente, aviso repetido, reembolso recusado, assíncrono e imediato, cancelamento. No navegador (1280 px e 375 px): página do pedido com o quadro do Pix, pedido do Mercado Pago sem pagamento, "Pagar pedido", telas Pagamentos e Encomendas. O endereço do webhook respondeu 401 a uma assinatura falsa. **Não foi testado:** o Mercado Pago de verdade (depende das credenciais da conta), a leitura do QR Code por um app de banco e as telas dentro do painel com login.
+
+**E-mails** (mesmo ambiente): `scripts/testar-emails.php` roda 50 verificações pelo WP-CLI, capturando cada e-mail antes de sair: modelos da marca, e-mails do WooCommerce desligados, cadastro, link de acesso, lista de novidades e saída por código, pedido com Pix direto até a entrega, retirada, lembrete, recusa, cancelamento, reembolso parcial e total, avisos da loja, envio único, liga/desliga e teste pelo painel. No navegador: prévia dos 15 e-mails e a tela E-mails (cópias estáticas) em 1280 px e 375 px, sem apontamentos do medidor de alinhamento. Não foi testado: entrega real numa caixa de entrada (Gmail, Outlook, celular), que depende do SMTP da hospedagem.
+
+**Como testar de novo:** seguir `docs/01`, fazer uma compra com COMPREAQUI, percorrer `docs/06` (rotina da artesã) e rodar `bash scripts/wp-local.sh eval-file "$(pwd -W)/scripts/testar-pagamentos.php"`.
 
 ---
 
@@ -777,11 +895,16 @@ Painel **"Lorié — textos e fotos"**. Os padrões ficam em `lorie_mod_defaults
 | Textos do WooCommerce em inglês no teste | O ambiente de teste não tinha internet para baixar as traduções | No Local, o assistente baixa o pt_BR |
 | Erro do Live Link "not authorized to access createTunnelRequest" | Provavelmente sessão da conta do Local expirada | Sair e entrar na conta, atualizar o Local, Router Mode = Site Domains (não confirmado) |
 | Releases do GitHub | A sessão de desenvolvimento não tinha permissão para criar Releases | Zips versionados em `instalar/` |
+| Carrinho com a tabela por baixo do resumo (telas de 980 a 1180 px) | A tabela não cabia ao lado do resumo de 400 px | Abaixo de 1180 px o resumo vai para baixo da tabela |
+| Campo de quantidade maior que o controle na página do carrinho | Herdava o estilo dos campos de formulário | Regra própria para `.woocommerce-cart-form .quantity input.qty` |
+| jQuery travando a abertura da página | Os scripts do WooCommerce são `defer` no `<head>` e puxam o jQuery para lá | jQuery e scripts do tema com `strategy => defer` (fora do fluxo de compra) |
+| `scripts/gerar-zips.sh` não rodava no Windows | O Git Bash não traz o comando `zip` | Substituído por `scripts/gerar-zips.py` |
 
 **Limitações atuais:**
 - **Favoritos:** ficam só no navegador da cliente (localStorage).
-- **Preço por variação:** o editor simplificado aplica o mesmo preço e estoque a todas as variações; para preços diferentes por tamanho, usar o "Editor avançado".
+- **Peso e medidas do pacote:** ficam gravados no produto, mas o frete ainda é o das zonas de entrega do WooCommerce; só passam a contar quando houver cálculo por transportadora.
 - **Instagram automático:** exige conta profissional e token.
+- **Pixel do Meta:** mede só quem aceita os cookies e não usa bloqueador (sem API de Conversões), então os números do Meta ficam abaixo dos pedidos reais.
 - **Etiqueta:** não substitui a etiqueta oficial com postagem paga dos Correios; serve para colar no pacote. Para envio sem nota fiscal, os Correios pedem **declaração de conteúdo**, que não é gerada.
 - **Login com Google:** não funciona em `lorie.local`.
 - **Docker:** não foi testado de ponta a ponta.
@@ -797,12 +920,13 @@ Painel **"Lorié — textos e fotos"**. Os padrões ficam em `lorie_mod_defaults
 5. **Prévia para a cliente:** resolver o Live Link ou publicar numa hospedagem.
 6. **Hospedagem + domínio** (`docs/04`): WordPress, SSL, migração, **SMTP** (WP Mail SMTP + Brevo), backup (UpdraftPlus), segurança (Wordfence) e cache.
 7. **Login com Google** em produção (`docs/03`).
-8. **Mercado Pago** (`docs/07`):
-   - Checkout Pro com preferência montada no servidor e meios aceitos vindos do painel.
-   - Webhook validado e idempotente.
-   - `process_refund` real assíncrono.
-   - Testes da seção 11 da especificação e, por fim, desligar o pagamento de teste.
-9. **Ideias futuras:** cálculo real de frete (Melhor Envio/Correios), etiqueta oficial, declaração de conteúdo, favoritos salvos na conta, preço por variação no editor simplificado.
+8. **Pagamentos** (`docs/07`):
+   - Cadastrar a chave do Pix direto e conferir o QR Code com o app do banco.
+   - Mercado Pago: colar as credenciais de teste, fazer a compra e o reembolso de teste com o site publicado em HTTPS; depois credenciais de produção.
+   - Desligar o pagamento de teste antes de divulgar a loja.
+9. **Instagram** (`docs/10`): com a loja publicada, cadastrar o catálogo no Gerenciador de Comércio, verificar o domínio, criar o Pixel e conferir os eventos no Gerenciador de Eventos (aqui só foi testado com um substituto local da biblioteca do Meta); atualizar a Política de privacidade antes de ligar o Pixel.
+10. **E-mails** (`docs/11`): com a loja publicada e o SMTP configurado, trocar o remetente para um e-mail do domínio e conferir os e-mails de verdade no Gmail, no Outlook e no celular.
+11. **Ideias futuras:** textos dos e-mails editáveis pelo painel, origem das vendas no painel (campanhas e cupons por post), lembrete de carrinho abandonado, avaliações com foto, cálculo real de frete (Melhor Envio/Correios), etiqueta oficial, declaração de conteúdo, favoritos salvos na conta, reembolso parcial pelo painel Lorié.
 
 ---
 
@@ -813,7 +937,12 @@ Painel **"Lorié — textos e fotos"**. Os padrões ficam em `lorie_mod_defaults
 | 18/10/2026 | `0900c35` | v1.0: tema, plugin, painel da artesã, assistente e guias |
 | 18/10/2026 | `155693a` | Pacotes de instalação em `instalar/`; ajuste do cabeçalho com a barra de admin |
 | 18/10/2026 | `57533c5` | O assistente ativa o tema e remove páginas duplicadas; aviso de tema inativo |
-| 23/12/2026 | (este) | Bibliotecas `assets/vendor` de volta ao código-fonte (`.gitignore` corrigido); esta documentação |
+| 23/12/2026 | `b0adeb5` | Bibliotecas `assets/vendor` de volta ao código-fonte (`.gitignore` corrigido); esta documentação |
+| 23/12/2026 | v1.1.0 | Desempenho: sem scripts travando a abertura, sem GSAP/Lenis, Swiper sob medida e sob demanda, fontes variáveis, logos e fotos em WebP, build e scripts de apoio; correções do carrinho (`docs/09-desempenho.md`) |
+| 23/12/2026 | v1.2.0 | Editor de produto: preço, promoção, estoque e "Vender" por combinação de cor e tamanho, foto de cada cor, detalhes da peça, peso e pacote, categoria criada na hora, tamanhos em ordem de etiqueta; página da peça sem vãos quando um campo fica em branco |
+| 24/12/2026 | v1.5.0 | Fluxo de e-mails com o visual da marca: cadastro, link de acesso, lista de novidades, pagamento (aguardando, lembrete, confirmado, recusado, cancelado, reembolso), produção, retirada, envio, entrega e avisos para a loja; tela Lorié › E-mails com prévia e teste; teste automático `scripts/testar-emails.php` (`docs/11-emails.md`) |
+| 24/12/2026 | v1.4.0 | Vender pelo Instagram: catálogo de produtos para o Meta (Instagram Shopping), Pixel do Meta com consentimento no aviso de cookies, verificação do domínio e página "Links" para a bio; teste automático `scripts/testar-instagram.php` (`docs/10-instagram-e-meta.md`) |
+| 24/12/2026 | v1.3.0 | Pagamentos: Mercado Pago (Checkout Pro pela API de Orders, Pix e cartão, webhook, reembolso) e Pix direto pela chave da loja com confirmação em Encomendas; tela Pagamentos refeita; teste automático `scripts/testar-pagamentos.php` |
 
 ---
 
@@ -826,8 +955,8 @@ Painel **"Lorié — textos e fotos"**. Os padrões ficam em `lorie_mod_defaults
   - Usar a API do WooCommerce (compatível com HPOS).
   - Manter nonce + capacidade + sanitização/escape.
 - **Depois de alterar:**
-  1. Rodar `scripts/gerar-zips.sh`.
-  2. Versionar os zips de `instalar/`.
+  1. Rodar `node scripts/sincronizar-local.mjs` e testar no site do Local.
+  2. Rodar `python scripts/gerar-zips.py` e versionar os zips de `instalar/` junto com os arquivos `.min` gerados.
   3. Orientar o dono a reenviar o zip no WordPress ("Substituir o atual pelo enviado").
 - **Antes de cada push:**
   - Conferir que não vai nenhum segredo (`git status`; `.gitignore`).

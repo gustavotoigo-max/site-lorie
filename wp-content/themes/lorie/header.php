@@ -33,8 +33,10 @@ $wc    = class_exists( 'WooCommerce' );
 			<?php if ( has_custom_logo() ) : ?>
 				<?php echo wp_get_attachment_image( get_theme_mod( 'custom_logo' ), 'medium', false, array( 'class' => 'site-logo__img' ) ); ?>
 			<?php else : ?>
-				<img class="site-logo__img site-logo__img--dark" src="<?php echo esc_url( lorie_img( 'logo-wordmark.png' ) ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" width="260" height="70">
-				<img class="site-logo__img site-logo__img--light" src="<?php echo esc_url( lorie_img( 'logo-wordmark-light.png' ) ); ?>" alt="" width="260" height="70" aria-hidden="true">
+				<img class="site-logo__img site-logo__img--dark" src="<?php echo esc_url( lorie_img( 'logo-wordmark.webp' ) ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" width="260" height="70" fetchpriority="<?php echo is_front_page() ? 'low' : 'high'; ?>">
+				<?php if ( is_front_page() ) : // A versão clara só aparece sobre o slider da página inicial. ?>
+					<img class="site-logo__img site-logo__img--light" src="<?php echo esc_url( lorie_img( 'logo-wordmark-light.webp' ) ); ?>" alt="" width="260" height="70" aria-hidden="true">
+				<?php endif; ?>
 			<?php endif; ?>
 		</a>
 

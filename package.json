@@ -1,0 +1,12 @@
+{
+  "name": "site-lorie",
+  "private": true,
+  "description": "Ferramentas de build da loja Lorié (minificação). O site em si não depende de Node.",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "swiper": "11.2.10"
+  }
+}

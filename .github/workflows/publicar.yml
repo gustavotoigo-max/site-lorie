@@ -1,0 +1,86 @@
+# Publica o tema e o plugin da Lorié na hospedagem (HostGator) a cada mudança na "main".
+#
+# O que envia: wp-content/themes/lorie e wp-content/plugins/lorie-core. Nada mais é tocado:
+# produtos, fotos, pedidos e configurações ficam no banco e na pasta uploads da hospedagem.
+#
+# O que precisa existir no GitHub (Settings › Secrets and variables › Actions › Secrets):
+#   FTP_SERVIDOR  nome do servidor da hospedagem (ex.: br000.hostgator.com.br)
+#   FTP_USUARIO   usuário da conta FTP criada no cPanel, limitada à pasta public_html/wp-content
+#   FTP_SENHA     senha dessa conta FTP
+#
+# Como rodar à mão: aba Actions › "Publicar na hospedagem" › Run workflow.
+# Detalhes em docs/04-hospedagem-e-dominio.md.
+
+name: Publicar na hospedagem
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'wp-content/themes/lorie/**'
+      - 'wp-content/plugins/lorie-core/**'
+      - '.github/workflows/publicar.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Uma publicação por vez; a seguinte espera a anterior terminar.
+concurrency:
+  group: publicar-hospedagem
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Enviar tema e plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FTP_SERVIDOR: ${{ secrets.FTP_SERVIDOR }}
+      FTP_USUARIO: ${{ secrets.FTP_USUARIO }}
+      LFTP_PASSWORD: ${{ secrets.FTP_SENHA }}
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Conferir os dados de acesso
+        run: |
+          faltando=""
+          [ -n "$FTP_SERVIDOR" ] || faltando="$faltando FTP_SERVIDOR"
+          [ -n "$FTP_USUARIO" ] || faltando="$faltando FTP_USUARIO"
+          [ -n "$LFTP_PASSWORD" ] || faltando="$faltando FTP_SENHA"
+          if [ -n "$faltando" ]; then
+            echo "::error::Faltam dados em Settings › Secrets and variables › Actions:$faltando"
+            exit 1
+          fi
+
+      - name: Instalar o programa de envio
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Enviar para a hospedagem
+        run: |
+          # Conexão sempre cifrada e com o certificado do servidor conferido.
+          # As duas primeiras entradas (cd) garantem que a conta FTP abre em wp-content;
+          # se abrir em outra pasta, a publicação para antes de enviar qualquer arquivo.
+          lftp --env-password -u "$FTP_USUARIO" -e "
+            set cmd:fail-exit true;
+            set net:max-retries 3;
+            set net:timeout 30;
+            set net:reconnect-interval-base 5;
+            set ftp:passive-mode true;
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ssl:verify-certificate true;
+            set ssl:check-hostname true;
+            set ssl:ca-file /etc/ssl/certs/ca-certificates.crt;
+            cd themes;
+            cd ../plugins;
+            cd ..;
+            mirror --reverse --delete --no-perms --parallel=4 --verbose \
+              --exclude-glob .DS_Store --exclude-glob Thumbs.db \
+              wp-content/themes/lorie themes/lorie;
+            mirror --reverse --delete --no-perms --parallel=4 --verbose \
+              --exclude-glob .DS_Store --exclude-glob Thumbs.db \
+              wp-content/plugins/lorie-core plugins/lorie-core;
+            bye
+          " "$FTP_SERVIDOR"

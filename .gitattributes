@@ -1,0 +1,9 @@
+# Fim de linha sempre LF (o site roda em servidor Linux; evita diferenças entre Windows e GitHub).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.woff2 binary
+*.zip binary
+*.pdf binary
