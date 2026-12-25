@@ -121,10 +121,13 @@
 .lorie-wrap input[type=text], .lorie-wrap input[type=email], .lorie-wrap input[type=url], .lorie-wrap input[type=number], .lorie-wrap input[type=password], .lorie-wrap input[type=search], .lorie-wrap select, .lorie-wrap textarea {
 	border: 1px solid var(--l-line); border-radius: 12px; padding: 10px 14px; font: 14px Jost, sans-serif; background: #fff; color: var(--l-ink); min-height: 42px; width: 100%; max-width: none; box-shadow: none;
 }
+/* Campos de uma linha e caixas de seleção com exatamente a mesma altura, para ficarem alinhados lado a lado. */
+.lorie-wrap input[type=text], .lorie-wrap input[type=email], .lorie-wrap input[type=url], .lorie-wrap input[type=number], .lorie-wrap input[type=password], .lorie-wrap input[type=search], .lorie-wrap select { height: 42px; line-height: 20px; }
+.lorie-wrap select { padding-top: 0; padding-bottom: 0; padding-right: 30px; }
 .lorie-wrap input:focus, .lorie-wrap select:focus, .lorie-wrap textarea:focus { border-color: var(--l-gold); outline: 0; box-shadow: 0 0 0 3px var(--l-gold-l); }
 .lorie-input-lg { font-size: 20px !important; padding: 14px 16px !important; }
 .lorie-input-sm { width: auto !important; min-width: 200px; min-height: 36px !important; padding: 6px 12px !important; }
-.lorie-switch { display: flex; align-items: center; gap: 12px; margin: 12px 0; cursor: pointer; user-select: none; }
+.lorie-switch { position: relative; display: flex; align-items: center; gap: 12px; margin: 12px 0; cursor: pointer; user-select: none; }
 .lorie-switch input { position: absolute; opacity: 0; pointer-events: none; }
 .lorie-switch span { width: 42px; height: 24px; border-radius: 999px; background: var(--l-line); position: relative; transition: .2s; flex: none; }
 .lorie-switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: .2s; }
@@ -164,6 +167,7 @@
 
 /* Editor de produto */
 .lorie-editor { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.lorie-editor__main, .lorie-editor__side { min-width: 0; }
 .lorie-editor__side { position: sticky; top: 110px; }
 .lorie-gallery { display: flex; flex-wrap: wrap; gap: 12px; }
 .lorie-gallery__item { position: relative; width: 120px; height: 150px; margin: 0; border-radius: 12px; overflow: hidden; cursor: grab; box-shadow: var(--l-shadow); }
@@ -181,6 +185,60 @@
 .lorie-swatch:has(input:checked) { border-color: var(--l-ink); background: var(--l-gold-l); box-shadow: 0 0 0 1px var(--l-ink); }
 .lorie-addrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lorie-addrow input[type=text] { max-width: 260px; }
+.lorie-addrow input[type=number] { max-width: 110px; }
+.lorie-chips + .lorie-addrow { margin-top: 14px; }
+/* Botão ao lado de um campo: mesma altura do campo. */
+.lorie-addrow .lorie-btn { height: 42px; padding-top: 0; padding-bottom: 0; flex: none; }
+.lorie-editor__side .lorie-addrow { margin-top: 10px; flex-wrap: nowrap; }
+.lorie-editor__side .lorie-addrow input[type=text] { min-width: 0; flex: 1; }
+.lorie-wrap [hidden] { display: none !important; }
+
+/* Editor de produto: opções (cor × tamanho), foto de cada cor e embalagem */
+.lorie-h3 { font: 600 14px Jost, sans-serif; letter-spacing: .04em; text-transform: uppercase; margin: 22px 0 6px; }
+.lorie-h2 + div > .lorie-h3:first-child, .lorie-h2 + .lorie-h3 { margin-top: 0; }
+.lorie-colorphotos { display: grid; gap: 10px; margin-top: 12px; }
+.lorie-colorphoto { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.lorie-colorphoto__name { display: inline-flex; align-items: center; gap: 8px; width: 150px; font-weight: 500; }
+.lorie-colorphoto__name i, .lorie-opts th i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); flex: none; display: inline-block; }
+.lorie-colorphoto__list { display: flex; flex-wrap: wrap; gap: 8px; }
+.lorie-colorphoto__list button { width: 52px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: var(--l-bg); cursor: pointer; opacity: .55; transition: .15s; }
+.lorie-colorphoto__list button:hover { opacity: .85; }
+.lorie-colorphoto__list button.is-on { opacity: 1; border-color: var(--l-gold); box-shadow: 0 0 0 2px var(--l-gold-l); }
+.lorie-colorphoto__list img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lorie-optfill { margin: 12px 0; }
+.lorie-optfill label { font-weight: 500; font-size: 13px; }
+.lorie-opts-wrap { overflow-x: auto; }
+.lorie-opts { width: 100%; border-collapse: collapse; min-width: 560px; }
+.lorie-opts th, .lorie-opts td { padding: 8px 10px 8px 0; text-align: left; border-bottom: 1px solid var(--l-line); vertical-align: middle; }
+.lorie-opts thead th { font: 500 12px Jost, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--l-muted); }
+.lorie-opts tbody th { font-weight: 500; white-space: nowrap; }
+.lorie-opts tbody th i { vertical-align: -4px; margin-right: 8px; }
+.lorie-opts td input[type=text], .lorie-opts td input[type=number] { width: 100%; min-width: 96px; }
+.lorie-opts td:last-child, .lorie-opts thead th:last-child { width: 60px; padding-right: 0; }
+.lorie-opts .lorie-switch { margin: 0; }
+.lorie-opts tr.is-off th, .lorie-opts tr.is-off td:not(:last-child) { opacity: .4; }
+.lorie-dims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+/* Os três campos ficam sempre na mesma linha de base, mesmo se um rótulo quebrar em duas linhas. */
+.lorie-dims .lorie-field { margin-bottom: 0; justify-content: flex-end; }
+.lorie-dims__title { margin: 0 0 6px; font-weight: 500; font-size: 13px; }
+.lorie-dims__title small { color: var(--l-muted); font-weight: 400; }
+
+/* Encomendas: pedidos esperando a conferência do Pix direto */
+.lorie-awaiting { border-color: var(--l-gold); }
+.lorie-awaiting__list { list-style: none; margin: 0; padding: 0; }
+.lorie-awaiting__list li { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--l-line); margin: 0; }
+.lorie-awaiting__list li:first-child { border-top: 0; padding-top: 0; }
+.lorie-awaiting__who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 220px; }
+.lorie-awaiting__total { font-size: 17px; }
+
+/* Pagamentos */
+.lorie-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--l-bg); margin: 0 0 14px; }
+.lorie-sub-opts { margin: 4px 0 14px; padding-left: 14px; border-left: 2px solid var(--l-line); }
+.lorie-help { font-size: 13px; color: var(--l-muted); margin: 4px 0 0; }
+.lorie-inline { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; }
+details.lorie-more { margin: 8px 0 14px; }
+details.lorie-more > summary { cursor: pointer; font-weight: 500; padding: 6px 0; }
+details.lorie-more[open] > summary { margin-bottom: 8px; }
 .lorie-addrow input[type=color] { width: 46px; height: 42px; border: 1px solid var(--l-line); border-radius: 12px; padding: 4px; background: #fff; }
 
 /* Encomendas */
@@ -251,7 +309,7 @@
 
 @media (max-width: 1100px) {
 	.lorie-board { grid-template-columns: 1fr; }
-	.lorie-editor { grid-template-columns: 1fr; }
+	.lorie-editor { grid-template-columns: minmax(0, 1fr); }
 	.lorie-editor__side { position: static; }
 }
 @media (max-width: 782px) {
@@ -260,5 +318,32 @@
 	.lorie-top__nav { order: 3; flex-basis: 100%; overflow-x: auto; flex-wrap: nowrap; }
 	.lorie-h1 { font-size: 32px; }
 	.lorie-shortcuts { grid-template-columns: repeat(2, 1fr); }
-	.lorie-cols, .lorie-ship-cols { grid-template-columns: 1fr; }
+	.lorie-cols, .lorie-ship-cols { grid-template-columns: minmax(0, 1fr); }
+	/* No celular nada vaza da tela: tabela larga rola dentro do próprio cartão. */
+	.lorie-card { overflow-x: auto; }
+}
+.lorie-savebar { margin: 20px 0; }
+.lorie-inline--link { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); margin-bottom: 8px; }
+.lorie-copy { word-break: break-all; }
+.lorie-help + .lorie-field { margin-top: 16px; }
+.lorie-field input[type=password] { width: 100%; }
+
+/* E-mails: lista do fluxo */
+.lorie-mails { list-style: none; margin: 0; padding: 0; }
+.lorie-mails li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; margin: 0; border-top: 1px solid var(--l-line); }
+.lorie-mails li:first-child { border-top: 0; padding-top: 0; }
+.lorie-mails li:last-child { padding-bottom: 0; }
+.lorie-mails .lorie-switch { margin: 0; flex: none; }
+.lorie-mails__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.lorie-mails__text strong { font-weight: 500; }
+.lorie-mails__text small { color: var(--l-muted); font-size: 13px; line-height: 1.45; }
+.lorie-mails__actions { display: flex; gap: 8px; flex: none; }
+.lorie-mails input:disabled + span { opacity: .55; }
+.lorie-cols--fields { margin-bottom: 12px; }
+.lorie-cols--fields ~ .lorie-help { margin: 0 0 4px; }
+.lorie-cols--fields ~ .lorie-status { margin-top: 16px; }
+.lorie-cols--fields .lorie-field { margin-bottom: 0; }
+@media (max-width: 782px) {
+	.lorie-mails li { flex-wrap: wrap; }
+	.lorie-mails__actions { flex-basis: 100%; padding-left: 58px; }
 }

@@ -245,7 +245,8 @@ class Lorie_Account {
 
 	private static function check_nonce() {
 		if ( ! check_ajax_referer( 'lorie_front', 'nonce', false ) ) {
-			wp_send_json_error( array( 'message' => 'Sua sessão expirou. Recarregue a página e tente novamente.' ), 403 );
+			// "code" permite ao site pedir um código novo e reenviar sozinho (páginas vindas do cache).
+			wp_send_json_error( array( 'code' => 'nonce', 'message' => 'Sua sessão expirou. Recarregue a página e tente novamente.' ), 403 );
 		}
 	}
 
@@ -421,16 +422,7 @@ class Lorie_Account {
 	}
 
 	private static function send_magic_email( $user, $link ) {
-		$store   = lorie_get( 'store_name' );
-		$subject = "Seu link de acesso — {$store}";
-		$name    = $user->first_name ? $user->first_name : $user->display_name;
-		$body    = '<p>Olá, ' . esc_html( $name ) . '!</p>'
-			. '<p>Clique no botão abaixo para entrar na sua conta da ' . esc_html( $store ) . '. O link vale por 20 minutos e só pode ser usado uma vez.</p>'
-			. '<p style="text-align:center;margin:28px 0"><a href="' . esc_url( $link ) . '" style="background:#B88A3E;color:#fff;padding:14px 28px;border-radius:999px;text-decoration:none;font-weight:600;display:inline-block">Entrar na minha conta</a></p>'
-			. '<p style="font-size:13px;color:#7A6A5E">Se não foi você quem pediu, ignore este e-mail.</p>';
-		$mailer  = WC()->mailer();
-		$html    = $mailer->wrap_message( 'Seu link de acesso', $body );
-		$mailer->send( $user->user_email, $subject, $html, array( 'Content-Type: text/html; charset=UTF-8' ) );
+		Lorie_Emails::dispatch( 'link_acesso', array( 'user' => $user, 'link' => $link ) );
 	}
 
 	public static function maybe_magic_login() {

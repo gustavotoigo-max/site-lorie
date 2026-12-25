@@ -19,7 +19,11 @@ $slides = class_exists( 'Lorie_Slides' ) ? Lorie_Slides::get_slides() : array();
 					<?php foreach ( $slides as $i => $s ) : ?>
 						<div class="swiper-slide hero__slide hero__slide--<?php echo esc_attr( $s['align'] ); ?>">
 							<div class="hero__media">
-								<?php echo wp_get_attachment_image( $s['image'], 'lorie-hero', false, array( 'class' => 'hero__img', 'loading' => 0 === $i ? 'eager' : 'lazy', 'fetchpriority' => 0 === $i ? 'high' : 'auto', 'sizes' => '100vw' ) ); ?>
+								<?php
+								$img = wp_get_attachment_image( $s['image'], 'lorie-hero', false, array( 'class' => 'hero__img', 'loading' => 'eager', 'fetchpriority' => 0 === $i ? 'high' : 'low', 'decoding' => 0 === $i ? 'sync' : 'async', 'sizes' => '100vw' ) );
+								// Só a primeira foto é baixada ao abrir; as outras o main.js libera depois que a página carregou.
+								echo 0 === $i ? $img : str_replace( array( ' src=', ' srcset=' ), array( ' data-src=', ' data-srcset=' ), $img ); // phpcs:ignore
+								?>
 							</div>
 							<div class="container hero__content">
 								<?php if ( $s['eyebrow'] ) : ?><span class="hero__eyebrow"><?php echo esc_html( $s['eyebrow'] ); ?></span><?php endif; ?>
@@ -44,7 +48,7 @@ $slides = class_exists( 'Lorie_Slides' ) ? Lorie_Slides::get_slides() : array();
 			</div>
 		<?php else : ?>
 			<div class="hero__empty">
-				<img src="<?php echo esc_url( lorie_img( 'logo-stack.png' ) ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" width="360">
+				<img src="<?php echo esc_url( lorie_img( 'logo-stack.webp' ) ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" width="360" height="311">
 				<?php if ( current_user_can( 'edit_posts' ) ) : ?>
 					<p><a class="btn btn--primary" href="<?php echo esc_url( admin_url( 'edit.php?post_type=lorie_slide' ) ); ?>">Adicionar fotos ao slider</a></p>
 				<?php endif; ?>
@@ -119,7 +123,7 @@ $slides = class_exists( 'Lorie_Slides' ) ? Lorie_Slides::get_slides() : array();
 		<div class="container story__grid">
 			<div class="story__media" data-reveal>
 				<div class="story__frame"><?php echo lorie_image( (int) lorie_mod( 'lorie_story_image' ), 'lorie-portrait' ); // phpcs:ignore ?></div>
-				<img class="story__seal" src="<?php echo esc_url( lorie_img( 'logo-circle.png' ) ); ?>" alt="" width="150" height="150" loading="lazy">
+				<img class="story__seal" src="<?php echo esc_url( lorie_img( 'logo-circle.webp' ) ); ?>" alt="" width="150" height="150" loading="lazy">
 			</div>
 			<div class="story__text" data-reveal>
 				<span class="eyebrow"><?php echo esc_html( lorie_mod( 'lorie_story_eyebrow' ) ); ?></span>

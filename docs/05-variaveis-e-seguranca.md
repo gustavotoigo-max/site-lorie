@@ -8,7 +8,7 @@ O repositório é **público**. Ele contém só código e imagens — nenhuma se
 | Chaves de segurança do WordPress (`AUTH_KEY`, `SECURE_AUTH_KEY`… "salts") | `wp-config.php` | **Nunca** |
 | Google Client ID / Client Secret | Banco de dados (Lorié › Configurações) **ou** `wp-config.php` | **Nunca** |
 | Token do Instagram | Banco de dados (Lorié › Instagram) | **Nunca** |
-| Chaves do Mercado Pago (próxima versão) | `wp-config.php` | **Nunca** |
+| Access Token e assinatura secreta do Mercado Pago | Banco de dados (Lorié › Pagamentos) **ou** `wp-config.php` (`LORIE_MP_ACCESS_TOKEN`, `LORIE_MP_WEBHOOK_SECRET`) | **Nunca** |
 | Dados de clientes e pedidos | Banco de dados | **Nunca** |
 | Fotos enviadas (`wp-content/uploads`) | Hospedagem | Não (`.gitignore`) |
 | Senhas do Docker (opcional) | arquivo `.env` (copiado do `.env.example`) | **Nunca** |

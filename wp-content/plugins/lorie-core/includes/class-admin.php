@@ -49,6 +49,7 @@ class Lorie_Admin {
 		add_submenu_page( 'lorie', 'Slides do topo', 'Slides do topo', $cap, 'edit.php?post_type=lorie_slide' );
 		add_submenu_page( 'lorie', 'Instagram', 'Instagram', $cap, 'lorie-instagram', array( __CLASS__, 'page_instagram' ) );
 		add_submenu_page( 'lorie', 'Pagamentos', 'Pagamentos', $cap, 'lorie-pagamentos', array( __CLASS__, 'page_payments' ) );
+		add_submenu_page( 'lorie', 'E-mails', 'E-mails', $cap, 'lorie-emails', array( 'Lorie_Emails', 'page' ) );
 		add_submenu_page( 'lorie', 'Newsletter', 'Newsletter', $cap, 'lorie-newsletter', array( __CLASS__, 'page_newsletter' ) );
 		add_submenu_page( 'lorie', 'Configurações', 'Configurações', $cap, 'lorie-config', array( __CLASS__, 'page_settings' ) );
 		add_submenu_page( 'lorie', 'Textos e fotos do site', 'Textos e fotos do site', 'edit_theme_options', 'customize.php?autofocus[panel]=lorie_panel' );
@@ -109,6 +110,7 @@ class Lorie_Admin {
 			'lorie-envios'     => 'Envios',
 			'lorie-produtos'   => 'Produtos',
 			'lorie-pagamentos' => 'Pagamentos',
+			'lorie-emails'     => 'E-mails',
 			'lorie-config'     => 'Configurações',
 		);
 		?>
@@ -146,9 +148,12 @@ class Lorie_Admin {
 		$m = isset( $_GET['lorie_msg'] ) ? sanitize_key( $_GET['lorie_msg'] ) : ''; // phpcs:ignore
 		$map = array(
 			'saved'   => array( 'ok', 'Alterações salvas.' ),
-			'none'    => array( 'error', 'A loja precisa de pelo menos uma forma de pagamento ativa.' ),
+			'none'    => array( 'error', 'Nada foi salvo: a loja precisa de pelo menos uma forma de pagamento funcionando.' ),
+			'mpnone'  => array( 'error', 'Nada foi salvo: para ativar o Mercado Pago, deixe ligado o Pix ou o cartão de crédito.' ),
 			'created' => array( 'ok', 'Produto salvo e publicado no catálogo.' ),
 			'setup'   => array( 'ok', 'Loja configurada! Confira o site.' ),
+			'mailtest' => array( 'ok', 'E-mail de teste enviado para o seu endereço. Se não aparecer em alguns minutos, olhe a caixa de spam.' ),
+			'mailfail' => array( 'error', 'O e-mail de teste não saiu. O envio de e-mails do site pode não estar configurado (veja o guia 11).' ),
 		);
 		if ( isset( $map[ $m ] ) ) {
 			echo '<div class="lorie-flash lorie-flash--' . esc_attr( $map[ $m ][0] ) . '">' . esc_html( $map[ $m ][1] ) . '</div>';
@@ -292,38 +297,161 @@ class Lorie_Admin {
 	/* ------------------------------------------------------------------ Pagamentos */
 
 	public static function page_payments() {
-		$s   = Lorie_Payments::get();
-		$log = get_option( Lorie_Payments::LOG, array() );
+		$s        = Lorie_Payments::get();
+		$log      = get_option( Lorie_Payments::LOG, array() );
+		$active   = Lorie_Payments::active_methods( $s );
+		$has_cred = Lorie_MercadoPago::has_credentials();
+		$account  = Lorie_MercadoPago::account();
+		$tok_cfg  = defined( 'LORIE_MP_ACCESS_TOKEN' ) && LORIE_MP_ACCESS_TOKEN;
+		$sec_cfg  = defined( 'LORIE_MP_WEBHOOK_SECRET' ) && LORIE_MP_WEBHOOK_SECRET;
+		$has_sec  = '' !== Lorie_MercadoPago::webhook_secret();
+		$mp_on    = in_array( 'mercadopago', $active, true );
+		$pix_on   = in_array( 'pix_direct', $active, true );
+		$real     = $mp_on || $pix_on;
+		$https    = 0 === strpos( home_url(), 'https://' );
+		$names    = array();
+		if ( $mp_on ) {
+			$names[] = 'Mercado Pago (' . implode( ' e ', array_filter( array( $s['pix_enabled'] ? 'Pix' : '', $s['credit_card_enabled'] ? 'cartão em até ' . (int) $s['max_installments'] . 'x' : '' ) ) ) . ')';
+		}
+		if ( $pix_on ) {
+			$names[] = 'Pix direto na sua conta';
+		}
+		if ( $s['test_mode'] ) {
+			$names[] = 'código de teste (não cobra)';
+		}
 		self::header( 'Pagamentos', 'Escolha como suas clientes podem pagar. As regras valem para <strong>novos</strong> pedidos.' );
+
+		$warn  = isset( $_GET['lorie_warn'] ) ? array_map( 'sanitize_key', explode( ',', (string) wp_unslash( $_GET['lorie_warn'] ) ) ) : array(); // phpcs:ignore
+		$texts = array(
+			'mptoken' => 'O Mercado Pago recusou o Access Token colado. Copie de novo o Access Token completo (ele começa com APP_USR-). As outras alterações foram salvas.',
+			'mpcred'  => 'O Mercado Pago está ligado, mas ainda falta colar o Access Token. Ele só aparece para a cliente depois disso.',
+			'pixkey'  => 'A chave Pix ou o nome do recebedor não estão corretos, então o Pix direto ficou desligado. Confira os campos e ligue de novo.',
+		);
+		foreach ( $warn as $w ) {
+			if ( isset( $texts[ $w ] ) ) {
+				echo '<div class="lorie-flash lorie-flash--error">' . esc_html( $texts[ $w ] ) . '</div>';
+			}
+		}
 		?>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="lorie-cols">
+		<div class="lorie-status">
+			<strong>Hoje a cliente pode pagar com:</strong>
+			<?php foreach ( $names as $n ) : ?>
+				<span class="lorie-pill lorie-pill--ok"><?php echo esc_html( $n ); ?></span>
+			<?php endforeach; ?>
+		</div>
+		<?php if ( $s['test_mode'] && $real ) : ?>
+			<div class="lorie-flash lorie-flash--error">O <strong>pagamento de teste</strong> ainda está ligado: quem souber o código conclui um pedido sem pagar. Desligue-o antes de divulgar a loja.</div>
+		<?php endif; ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" autocomplete="off">
 			<input type="hidden" name="action" value="lorie_save_payments">
 			<?php wp_nonce_field( 'lorie_save_payments' ); ?>
+			<div class="lorie-cols">
 			<section class="lorie-card">
-				<h2 class="lorie-h2">Mercado Pago <span class="lorie-pill">próxima versão</span></h2>
-				<p class="lorie-muted">Estas opções já ficam guardadas e serão aplicadas pelo servidor quando o Mercado Pago (Checkout Pro) for conectado.</p>
-				<label class="lorie-switch"><input type="checkbox" name="pix_enabled" value="1" <?php checked( $s['pix_enabled'] ); ?>><span></span> Aceitar <strong>Pix</strong></label>
-				<label class="lorie-switch"><input type="checkbox" name="credit_card_enabled" value="1" <?php checked( $s['credit_card_enabled'] ); ?> data-toggle-target="#lorie-installments"><span></span> Aceitar <strong>cartão de crédito</strong></label>
-				<div id="lorie-installments" class="lorie-field">
-					<label for="max_installments">Máximo de parcelas no cartão</label>
-					<select name="max_installments" id="max_installments">
-						<?php for ( $i = 1; $i <= 12; $i++ ) : ?>
-							<option value="<?php echo (int) $i; ?>" <?php selected( (int) $s['max_installments'], $i ); ?>><?php echo (int) $i; ?>x</option>
-						<?php endfor; ?>
-					</select>
+				<h2 class="lorie-h2">Mercado Pago
+					<?php if ( $mp_on ) : ?>
+						<span class="lorie-pill lorie-pill--ok">ativo</span>
+					<?php elseif ( $has_cred ) : ?>
+						<span class="lorie-pill">conectado, desligado</span>
+					<?php else : ?>
+						<span class="lorie-pill lorie-pill--warn">falta conectar</span>
+					<?php endif; ?>
+				</h2>
+				<p class="lorie-muted">A cliente paga na página do Mercado Pago (Pix ou cartão) e o pedido é confirmado sozinho. O Mercado Pago cobra uma taxa por venda.</p>
+				<label class="lorie-switch"><input type="checkbox" name="mp_enabled" value="1" <?php checked( $s['mp_enabled'] ); ?>><span></span> Ativar o <strong>Mercado Pago</strong> na loja</label>
+				<div class="lorie-sub-opts">
+					<label class="lorie-switch"><input type="checkbox" name="pix_enabled" value="1" <?php checked( $s['pix_enabled'] ); ?>><span></span> Aceitar <strong>Pix</strong></label>
+					<label class="lorie-switch"><input type="checkbox" name="credit_card_enabled" value="1" <?php checked( $s['credit_card_enabled'] ); ?> data-toggle-target="#lorie-installments"><span></span> Aceitar <strong>cartão de crédito</strong></label>
+					<div id="lorie-installments" class="lorie-field">
+						<label for="max_installments">Máximo de parcelas no cartão</label>
+						<select name="max_installments" id="max_installments">
+							<?php for ( $i = 1; $i <= 12; $i++ ) : ?>
+								<option value="<?php echo (int) $i; ?>" <?php selected( (int) $s['max_installments'], $i ); ?>><?php echo (int) $i; ?>x</option>
+							<?php endfor; ?>
+						</select>
+					</div>
 				</div>
+				<?php if ( $mp_on && $s['pix_enabled'] && false === Lorie_MercadoPago::account_has_pix() ) : ?>
+					<p class="lorie-flash lorie-flash--error">Sua conta do Mercado Pago ainda não tem <strong>chave Pix</strong> cadastrada, então o Pix não aparece para a cliente. Cadastre uma chave no app do Mercado Pago.</p>
+				<?php endif; ?>
+
+				<details class="lorie-more" <?php echo $has_cred ? '' : 'open'; ?>>
+					<summary>Conexão com a sua conta <?php echo $has_cred ? '— conectada' . ( $account ? ' (' . esc_html( $account ) . ')' : '' ) : '— falta colar o Access Token'; ?></summary>
+					<div class="lorie-field">
+						<label for="mp_access_token">Access Token</label>
+						<?php if ( $tok_cfg ) : ?>
+							<p class="lorie-help">Definido no arquivo <code>wp-config.php</code> do site (<?php echo esc_html( Lorie_MercadoPago::tail( Lorie_MercadoPago::access_token() ) ); ?>).</p>
+						<?php else : ?>
+							<input type="password" id="mp_access_token" name="mp_access_token" value="" autocomplete="new-password" spellcheck="false" placeholder="<?php echo $has_cred ? esc_attr( 'Salvo (' . Lorie_MercadoPago::tail( Lorie_MercadoPago::access_token() ) . ') — cole aqui só para trocar' ) : 'Cole aqui (começa com APP_USR-)'; ?>">
+							<p class="lorie-help">Fica guardado só no servidor e nunca aparece no site. Não envie esse código para ninguém.</p>
+						<?php endif; ?>
+					</div>
+					<div class="lorie-field">
+						<label for="mp_webhook_secret">Assinatura secreta dos avisos (webhook)</label>
+						<?php if ( $sec_cfg ) : ?>
+							<p class="lorie-help">Definida no arquivo <code>wp-config.php</code> do site.</p>
+						<?php else : ?>
+							<input type="password" id="mp_webhook_secret" name="mp_webhook_secret" value="" autocomplete="new-password" spellcheck="false" placeholder="<?php echo $has_sec ? esc_attr( 'Salva (' . Lorie_MercadoPago::tail( Lorie_MercadoPago::webhook_secret() ) . ') — cole aqui só para trocar' ) : 'Cole aqui a assinatura secreta'; ?>">
+						<?php endif; ?>
+					</div>
+					<div class="lorie-field">
+						<label>Endereço para os avisos de pagamento</label>
+						<code class="lorie-copy"><?php echo esc_html( Lorie_MercadoPago::webhook_url() ); ?></code>
+						<p class="lorie-help">No painel do Mercado Pago, em <em>Suas integrações › Webhooks</em>, cole este endereço e marque o evento <strong>Order (Mercado Pago)</strong>. É por ele que o pedido é confirmado mesmo se a cliente fechar a página.</p>
+						<?php if ( ! $https ) : ?>
+							<p class="lorie-help"><strong>Este site está sem HTTPS</strong> (site de testes): o Mercado Pago não consegue enviar avisos para cá. O pedido é confirmado quando a cliente volta para a loja.</p>
+						<?php elseif ( $has_cred && ! $has_sec ) : ?>
+							<p class="lorie-help"><strong>Falta a assinatura secreta:</strong> sem ela o site não consegue conferir se o aviso veio mesmo do Mercado Pago (o pagamento é sempre consultado no Mercado Pago antes de valer, mas cole a assinatura para ficar completo).</p>
+						<?php endif; ?>
+					</div>
+					<?php if ( $has_cred && ! $tok_cfg ) : ?>
+						<label class="lorie-check-sm"><input type="checkbox" name="mp_clear" value="1"> Apagar as credenciais salvas</label>
+					<?php endif; ?>
+				</details>
 			</section>
+
 			<section class="lorie-card">
-				<h2 class="lorie-h2">Pagamento de teste <span class="lorie-pill lorie-pill--ok">ativo nesta versão</span></h2>
-				<p class="lorie-muted">Enquanto o pagamento oficial não está ligado, o pedido é aprovado quando a cliente digita o código abaixo. Nenhum valor é cobrado.</p>
+				<h2 class="lorie-h2">Pix direto na sua conta
+					<span class="lorie-pill <?php echo $pix_on ? 'lorie-pill--ok' : ''; ?>"><?php echo $pix_on ? 'ativo' : 'desligado'; ?></span>
+				</h2>
+				<p class="lorie-muted">A cliente vê o QR Code e o “copia e cola” com o valor do pedido e paga para a sua chave. Sem taxa. O site <strong>não</strong> fica sabendo sozinho que o Pix caiu: você confere no banco e clica em <em>Recebi o Pix</em> em Encomendas.</p>
+				<label class="lorie-switch"><input type="checkbox" name="pix_direct_enabled" value="1" <?php checked( $s['pix_direct_enabled'] ); ?>><span></span> Aceitar <strong>Pix direto</strong></label>
+				<div class="lorie-field">
+					<label for="pix_key">Sua chave Pix</label>
+					<div class="lorie-inline">
+						<select name="pix_key_type" aria-label="Tipo da chave">
+							<?php foreach ( Lorie_Pix::key_types() as $k => $label ) : ?>
+								<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $s['pix_key_type'], $k ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<input type="text" id="pix_key" name="pix_key" value="<?php echo esc_attr( $s['pix_key'] ); ?>" autocomplete="off">
+					</div>
+				</div>
+				<div class="lorie-field">
+					<label for="pix_name">Nome de quem recebe (como está no banco)</label>
+					<input type="text" id="pix_name" name="pix_name" value="<?php echo esc_attr( $s['pix_name'] ); ?>" maxlength="60" autocomplete="off">
+				</div>
+				<div class="lorie-field">
+					<label for="pix_city">Cidade</label>
+					<input type="text" id="pix_city" name="pix_city" value="<?php echo esc_attr( $s['pix_city'] ); ?>" maxlength="40" autocomplete="off">
+				</div>
+				<p class="lorie-help">Depois de salvar, faça um pedido de teste de valor baixo e leia o QR Code com o app do seu banco para conferir se aparece o seu nome.</p>
+			</section>
+
+			<section class="lorie-card">
+				<h2 class="lorie-h2">Pagamento de teste
+					<span class="lorie-pill <?php echo $s['test_mode'] ? 'lorie-pill--warn' : ''; ?>"><?php echo $s['test_mode'] ? 'ligado' : 'desligado'; ?></span>
+				</h2>
+				<p class="lorie-muted">Serve só para experimentar a loja: o pedido é aprovado quando a pessoa digita o código abaixo. Nenhum valor é cobrado.</p>
 				<label class="lorie-switch"><input type="checkbox" name="test_mode" value="1" <?php checked( $s['test_mode'] ); ?>><span></span> Ativar pagamento por código</label>
 				<div class="lorie-field">
 					<label for="test_code">Código</label>
 					<input type="text" id="test_code" name="test_code" value="<?php echo esc_attr( $s['test_code'] ); ?>" style="text-transform:uppercase;letter-spacing:.12em;font-weight:600">
 				</div>
 				<label class="lorie-switch"><input type="checkbox" name="show_hint" value="1" <?php checked( $s['show_hint'] ); ?>><span></span> Mostrar o código como dica no carrinho</label>
-				<p><button class="lorie-btn lorie-btn--primary" type="submit">Salvar pagamentos</button></p>
+				<p class="lorie-help">A dica só aparece enquanto o teste for a única forma de pagamento.</p>
 			</section>
+			</div>
+			<p class="lorie-savebar"><button class="lorie-btn lorie-btn--primary" type="submit">Salvar pagamentos</button></p>
 		</form>
 		<section class="lorie-card">
 			<h2 class="lorie-h2">Histórico de alterações</h2>
@@ -391,8 +519,85 @@ class Lorie_Admin {
 
 	public static function page_instagram() {
 		$o = Lorie_Instagram::get();
-		self::header( 'Instagram', 'Escolha as fotos que aparecem na página inicial, ou conecte a conta para atualizar sozinho.' );
+		self::header( 'Instagram', 'Ligue a loja ao Instagram para vender por lá e escolha as fotos que aparecem na página inicial.' );
 		?>
+		<?php
+		$social  = Lorie_Social::get();
+		$catalog = Lorie_Social::catalog();
+		$links   = Lorie_Social::links_url();
+		$https   = 0 === strpos( home_url(), 'https://' );
+		$warn    = isset( $_GET['lorie_warn'] ) ? sanitize_key( wp_unslash( $_GET['lorie_warn'] ) ) : ''; // phpcs:ignore
+		if ( 'pixel' === $warn ) {
+			echo '<div class="lorie-flash lorie-flash--error">O ID do Pixel tem só números (15 ou 16 dígitos). O campo ficou em branco; confira e cole de novo.</div>';
+		}
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="lorie_save_social">
+			<?php wp_nonce_field( 'lorie_save_social' ); ?>
+			<div class="lorie-cols">
+			<section class="lorie-card">
+				<h2 class="lorie-h2">Catálogo para o Instagram <span class="lorie-pill lorie-pill--ok"><?php echo count( $catalog['items'] ); ?> item(ns)</span></h2>
+				<p class="lorie-muted">Com o catálogo, você marca as peças nas fotos e nos reels e o toque leva direto para a página da peça. O Meta lê este endereço sozinho, todos os dias: preço, foto e estoque ficam sempre iguais aos do site.</p>
+				<div class="lorie-field">
+					<label>Endereço do catálogo</label>
+					<code class="lorie-copy"><?php echo esc_html( Lorie_Social::feed_url() ); ?></code>
+					<p class="lorie-help">Cole no <em>Gerenciador de Comércio</em> do Meta, em <em>Catálogo › Fontes de dados › Feed de dados › Feed programado</em>. Cada cor e tamanho entra como uma opção da mesma peça.</p>
+				</div>
+				<?php if ( ! $https ) : ?>
+					<p class="lorie-help"><strong>Este é o site de testes</strong> (sem HTTPS): o Meta só consegue ler o catálogo com a loja publicada.</p>
+				<?php endif; ?>
+				<?php if ( $catalog['skipped'] ) : ?>
+					<p class="lorie-flash lorie-flash--error">Ficaram de fora: <?php echo esc_html( implode( '; ', array_map( fn( $s ) => $s['name'] . ' (' . $s['why'] . ')', array_slice( $catalog['skipped'], 0, 8 ) ) ) ); ?>.</p>
+				<?php endif; ?>
+				<?php if ( $catalog['odd_images'] ) : ?>
+					<p class="lorie-help"><strong><?php echo (int) $catalog['odd_images']; ?> item(ns)</strong> estão com foto fora do formato JPG ou PNG e podem ser recusados pelo Meta. Troque a foto principal dessas peças por uma em JPG.</p>
+				<?php endif; ?>
+				<div class="lorie-field">
+					<label for="domain_code">Verificação do domínio (Meta)</label>
+					<input type="text" id="domain_code" name="domain_code" value="<?php echo esc_attr( $social['domain_code'] ); ?>" autocomplete="off" spellcheck="false" placeholder="Cole o código ou a linha &lt;meta …&gt; inteira">
+					<p class="lorie-help">No Meta: <em>Configurações do negócio › Segurança da marca › Domínios</em>, opção “Adicionar uma metatag”. Depois de salvar aqui, clique em Verificar lá.</p>
+				</div>
+			</section>
+
+			<section class="lorie-card">
+				<h2 class="lorie-h2">Pixel do Meta <span class="lorie-pill <?php echo $social['pixel_id'] ? 'lorie-pill--ok' : ''; ?>"><?php echo $social['pixel_id'] ? 'ligado' : 'desligado'; ?></span></h2>
+				<p class="lorie-muted">Mostra, no Gerenciador de Anúncios, quais posts e anúncios viraram visita, carrinho e compra, e permite anunciar para quem visitou a loja.</p>
+				<div class="lorie-field">
+					<label for="pixel_id">ID do Pixel (conjunto de dados)</label>
+					<input type="text" id="pixel_id" name="pixel_id" value="<?php echo esc_attr( $social['pixel_id'] ); ?>" inputmode="numeric" autocomplete="off" placeholder="Só números">
+					<p class="lorie-help">Fica no <em>Gerenciador de Eventos</em> do Meta. Deixe em branco para desligar.</p>
+				</div>
+				<p class="lorie-help">Com o Pixel ligado, o aviso de cookies da loja passa a perguntar <em>Aceitar</em> ou <em>Só os essenciais</em>, e o Pixel só funciona para quem aceita. Suas próprias visitas, com você conectada ao painel, não são contadas.</p>
+				<p class="lorie-help"><strong>Antes de ligar:</strong> acrescente à Política de privacidade que a loja usa cookies do Meta (Instagram/Facebook) para medir anúncios.</p>
+			</section>
+
+			<section class="lorie-card">
+				<h2 class="lorie-h2">Link da bio</h2>
+				<p class="lorie-muted">Uma página leve da própria loja para pôr na bio do Instagram: catálogo, encomenda personalizada, WhatsApp e as peças mais novas.</p>
+				<?php if ( $links ) : ?>
+					<div class="lorie-field">
+						<label>Endereço para colar na bio</label>
+						<code class="lorie-copy"><?php echo esc_html( $links ); ?></code>
+						<p class="lorie-help"><a href="<?php echo esc_url( $links ); ?>" target="_blank" rel="noopener">Ver a página ↗</a></p>
+					</div>
+				<?php else : ?>
+					<p class="lorie-help">A página é criada sozinha quando o tema Lorié está ativo. Atualize esta tela.</p>
+				<?php endif; ?>
+				<h3 class="lorie-h3">Links extras <small class="lorie-muted">até 3, aparecem em destaque no topo</small></h3>
+				<?php for ( $i = 0; $i < 3; $i++ ) : ?>
+					<?php $l = $social['links'][ $i ] ?? array( 'label' => '', 'url' => '' ); ?>
+					<div class="lorie-inline lorie-inline--link">
+						<input type="text" name="link_label[]" value="<?php echo esc_attr( $l['label'] ); ?>" maxlength="40" placeholder="Texto do botão" aria-label="Texto do botão <?php echo (int) $i + 1; ?>">
+						<input type="url" name="link_url[]" value="<?php echo esc_attr( $l['url'] ); ?>" placeholder="https://…" aria-label="Endereço do botão <?php echo (int) $i + 1; ?>">
+					</div>
+				<?php endfor; ?>
+				<p class="lorie-help">Exemplos: “Feira de sábado”, “Coleção de inverno”, um reel novo.</p>
+			</section>
+			</div>
+			<p class="lorie-savebar"><button class="lorie-btn lorie-btn--primary" type="submit">Salvar</button></p>
+		</form>
+
+		<h2 class="lorie-h2" style="margin-top:28px">Fotos do Instagram na página inicial</h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="lorie_save_instagram">
 			<?php wp_nonce_field( 'lorie_save_instagram' ); ?>

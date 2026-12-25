@@ -118,6 +118,7 @@ class Lorie_Board {
 		Lorie_Admin::header( 'Encomendas', count( $orders ) . ' pedido(s) ativo(s). Arraste nada — use os botões de cada cartão.' );
 		?>
 		<div id="lorie-board-root">
+		<?php self::awaiting_pix(); ?>
 		<section class="lorie-card lorie-todo">
 			<h2 class="lorie-h2">Lista de produção <small class="lorie-muted"><?php echo (int) array_sum( array_column( $todo, 'total' ) ); ?> peça(s) a fazer</small></h2>
 			<?php if ( ! $todo ) : ?>
@@ -206,6 +207,40 @@ class Lorie_Board {
 		<?php
 	}
 
+	/** Pedidos de Pix direto esperando a artesã conferir o extrato: ficam no topo, antes de tudo. */
+	public static function awaiting_pix() {
+		$waiting = Lorie_Pix::awaiting_orders();
+		if ( ! $waiting ) {
+			return;
+		}
+		?>
+		<section class="lorie-card lorie-awaiting">
+			<h2 class="lorie-h2">Aguardando Pix <span class="lorie-count"><?php echo count( $waiting ); ?></span> <small class="lorie-muted">confira no app do banco antes de confirmar</small></h2>
+			<ul class="lorie-awaiting__list">
+				<?php foreach ( $waiting as $o ) : ?>
+					<?php
+					list( , $age ) = self::age( $o );
+					$money         = Lorie_Admin::money( $o->get_total() );
+					?>
+					<li data-order="<?php echo (int) $o->get_id(); ?>">
+						<div class="lorie-awaiting__who">
+							<a href="<?php echo esc_url( $o->get_edit_order_url() ); ?>" class="lorie-order__num">#<?php echo esc_html( $o->get_order_number() ); ?></a>
+							<strong><?php echo esc_html( $o->get_formatted_billing_full_name() ); ?></strong>
+							<span class="lorie-muted"><?php echo esc_html( $age ); ?></span>
+							<a class="lorie-wa" target="_blank" rel="noopener" href="https://wa.me/55<?php echo esc_attr( ltrim( lorie_digits( $o->get_billing_phone() ), '0' ) ); ?>">WhatsApp ↗</a>
+						</div>
+						<strong class="lorie-awaiting__total"><?php echo esc_html( $money ); ?></strong>
+						<div class="lorie-order__actions">
+							<button class="lorie-btn lorie-btn--sm lorie-btn--primary" data-pix-do="confirm" data-ask="Você conferiu no banco que o Pix de <?php echo esc_attr( $money ); ?> do pedido #<?php echo esc_attr( $o->get_order_number() ); ?> caiu na conta?">Recebi o Pix</button>
+							<button class="lorie-link-btn lorie-link-btn--danger" data-pix-do="cancel" data-ask="Cancelar o pedido #<?php echo esc_attr( $o->get_order_number() ); ?> por falta de pagamento? As peças voltam para o estoque.">Não recebi, cancelar</button>
+						</div>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+		</section>
+		<?php
+	}
+
 	public static function refund_modal() {
 		?>
 		<dialog class="lorie-modal" id="lorie-refund-modal">
@@ -220,7 +255,8 @@ class Lorie_Board {
 					<textarea id="lorie-refund-reason" rows="3" placeholder="Ex.: a personalização pedida não é possível com este ponto."></textarea>
 				</div>
 				<label class="lorie-check-sm"><input type="checkbox" data-r-confirm> Confirmo que quero devolver o valor integral para a cliente.</label>
-				<p class="lorie-muted">Pix costuma voltar rápido, mas não é garantido que seja instantâneo. No cartão, o crédito depende do banco e pode aparecer em faturas seguintes.</p>
+				<p class="lorie-muted" data-r-note>Pix costuma voltar rápido, mas não é garantido que seja instantâneo. No cartão, o crédito depende do banco e pode aparecer em faturas seguintes.</p>
+				<p class="lorie-flash lorie-flash--error" data-r-manual hidden>Este pedido foi pago por <strong>Pix direto</strong>: o site não mexe na sua conta. Faça você mesma o Pix de volta para a cliente pelo app do banco e só depois confirme aqui.</p>
 				<div class="lorie-modal__actions">
 					<button type="button" class="lorie-btn" data-close>Cancelar</button>
 					<button type="button" class="lorie-btn lorie-btn--danger" data-r-go disabled>Reembolsar</button>

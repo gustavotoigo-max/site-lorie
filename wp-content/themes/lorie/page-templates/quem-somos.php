@@ -17,7 +17,7 @@ $story = trim( (string) lorie_mod( 'lorie_about_story' ) );
 			<div class="about__profile">
 				<figure class="about__photo" data-reveal>
 					<div class="about__arch"><?php echo lorie_image( (int) lorie_mod( 'lorie_about_photo' ), 'lorie-portrait', array( 'alt' => esc_attr( lorie_mod( 'lorie_about_name' ) ) ) ); // phpcs:ignore ?></div>
-					<img class="about__seal" src="<?php echo esc_url( lorie_img( 'logo-circle.png' ) ); ?>" alt="" width="130" height="130">
+					<img class="about__seal" src="<?php echo esc_url( lorie_img( 'logo-circle.webp' ) ); ?>" alt="" width="130" height="130">
 				</figure>
 				<div class="about__card" data-reveal>
 					<span class="eyebrow"><?php echo esc_html( lorie_mod( 'lorie_about_eyebrow' ) ); ?></span>
@@ -51,7 +51,7 @@ $story = trim( (string) lorie_mod( 'lorie_about_story' ) );
 					}
 					?>
 				</div>
-				<img class="about__signature" src="<?php echo esc_url( lorie_img( 'logo-monogram.png' ) ); ?>" alt="" width="54">
+				<img class="about__signature" src="<?php echo esc_url( lorie_img( 'logo-monogram.webp' ) ); ?>" alt="" width="54" height="78" loading="lazy">
 			</article>
 		</div>
 	</section>

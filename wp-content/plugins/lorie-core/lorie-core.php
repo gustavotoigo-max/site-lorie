@@ -3,7 +3,7 @@
  * Plugin Name:       Lorié — Núcleo da Loja
  * Plugin URI:        https://github.com/gustavotoigo-max/site-lorie
  * Description:       Funções da loja Lorié: cadastro com CPF, login com Google e link por e-mail, pagamento de teste (código COMPREAQUI), personalização de peças, painel da artesã (encomendas, envios com etiqueta, produtos, pagamentos), Instagram, WhatsApp e newsletter.
- * Version:           1.0.0
+ * Version:           1.5.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Requires Plugins:  woocommerce
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LORIE_VERSION', '1.0.0' );
+define( 'LORIE_VERSION', '1.5.0' );
 define( 'LORIE_FILE', __FILE__ );
 define( 'LORIE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LORIE_URL', plugin_dir_url( __FILE__ ) );
@@ -44,11 +44,15 @@ add_action( 'plugins_loaded', function () {
 		'class-google',
 		'class-orders',
 		'class-payments',
+		'class-pix',
+		'class-mercadopago',
 		'class-refunds',
 		'class-slides',
 		'class-colors',
 		'class-instagram',
+		'class-social',
 		'class-leads',
+		'class-emails',
 		'class-admin',
 		'class-products-admin',
 		'class-board',
@@ -64,11 +68,15 @@ add_action( 'plugins_loaded', function () {
 	Lorie_Google::init();
 	Lorie_Orders::init();
 	Lorie_Payments::init();
+	Lorie_Pix::init();
+	Lorie_MercadoPago::init();
 	Lorie_Refunds::init();
 	Lorie_Slides::init();
 	Lorie_Colors::init();
 	Lorie_Instagram::init();
+	Lorie_Social::init();
 	Lorie_Leads::init();
+	Lorie_Emails::init();
 	Lorie_Admin::init();
 	Lorie_Products_Admin::init();
 	Lorie_Board::init();
@@ -78,9 +86,13 @@ add_action( 'plugins_loaded', function () {
 
 // O gateway de pagamento precisa da classe base do WooCommerce.
 add_action( 'woocommerce_init', function () {
+	require_once LORIE_DIR . 'includes/class-gateway-mercadopago.php';
+	require_once LORIE_DIR . 'includes/class-gateway-pix.php';
 	require_once LORIE_DIR . 'includes/class-gateway-test.php';
 } );
 add_filter( 'woocommerce_payment_gateways', function ( $gateways ) {
+	$gateways[] = 'Lorie_Gateway_MercadoPago';
+	$gateways[] = 'Lorie_Gateway_Pix';
 	$gateways[] = 'Lorie_Gateway_Test';
 	return $gateways;
 } );

@@ -59,30 +59,36 @@ function lorie_image( $id, $size = 'large', $attr = array() ) {
 	if ( $id && wp_attachment_is_image( $id ) ) {
 		return wp_get_attachment_image( $id, $size, false, $attr );
 	}
-	return '<span class="lorie-ph" aria-hidden="true"><img src="' . esc_url( lorie_img( 'logo-monogram.png' ) ) . '" alt=""></span>';
+	return '<span class="lorie-ph" aria-hidden="true"><img src="' . esc_url( lorie_img( 'logo-monogram.webp' ) ) . '" alt=""></span>';
 }
 
 add_action( 'wp_enqueue_scripts', function () {
-	$v   = LORIE_THEME_VERSION;
-	$uri = LORIE_THEME_URI . '/assets';
+	$wc   = class_exists( 'WooCommerce' );
+	$deps = array( 'jquery' );
+	// Todos os scripts do tema com "defer": baixam em paralelo e rodam quando a página já foi lida.
+	$defer = array( 'in_footer' => true, 'strategy' => 'defer' );
 
-	wp_enqueue_style( 'swiper', $uri . '/vendor/swiper-bundle.min.css', array(), '11.2.10' );
-	wp_enqueue_style( 'lorie', $uri . '/css/main.css', array( 'swiper' ), $v );
-
-	wp_enqueue_script( 'swiper', $uri . '/vendor/swiper-bundle.min.js', array(), '11.2.10', true );
-	wp_enqueue_script( 'gsap', $uri . '/vendor/gsap.min.js', array(), '3.15.0', true );
-	wp_enqueue_script( 'gsap-st', $uri . '/vendor/ScrollTrigger.min.js', array( 'gsap' ), '3.15.0', true );
-	wp_enqueue_script( 'lenis', $uri . '/vendor/lenis.min.js', array(), '1.3.27', true );
-
-	$deps = array( 'jquery', 'swiper', 'gsap', 'gsap-st', 'lenis' );
-	if ( class_exists( 'WooCommerce' ) ) {
+	// Slider (Swiper): só na página inicial e na página do produto. Nas outras, o main.js
+	// baixa sozinho se a cliente abrir a compra rápida (veja inc/performance.php).
+	if ( lorie_needs_swiper() ) {
+		list( $src, $ver ) = lorie_asset( 'vendor/swiper-lorie.min.css' );
+		wp_enqueue_style( 'swiper', $src, array(), $ver );
+		list( $src, $ver ) = lorie_asset( 'vendor/swiper-lorie.min.js' );
+		wp_enqueue_script( 'swiper', $src, array(), $ver, $defer );
+		$deps[] = 'swiper';
+	}
+	// Script de variações (cor/tamanho): só na página do produto; na compra rápida é sob demanda.
+	if ( $wc && is_product() ) {
 		wp_enqueue_script( 'wc-add-to-cart-variation' );
 		$deps[] = 'wc-add-to-cart-variation';
 	}
-	wp_enqueue_script( 'lorie', $uri . '/js/main.js', $deps, $v, true );
 
-	$wc = class_exists( 'WooCommerce' );
-	wp_localize_script( 'lorie', 'LORIE', array(
+	list( $src, $ver ) = lorie_asset( 'css/main.css' );
+	wp_enqueue_style( 'lorie', $src, array(), $ver );
+	list( $src, $ver ) = lorie_asset( 'js/main.js' );
+	wp_enqueue_script( 'lorie', $src, $deps, $ver, $defer );
+
+	wp_localize_script( 'lorie', 'LORIE', apply_filters( 'lorie_js_data', array(
 		'ajax'      => admin_url( 'admin-ajax.php' ),
 		'wcAjax'    => $wc ? WC_AJAX::get_endpoint( '%%endpoint%%' ) : '',
 		'nonce'     => wp_create_nonce( 'lorie_front' ),
@@ -97,7 +103,7 @@ add_action( 'wp_enqueue_scripts', function () {
 			'wishAdd' => 'Salvo nos favoritos',
 			'wishRm'  => 'Removido dos favoritos',
 		),
-	) );
+	) ) );
 
 	if ( is_singular() && comments_open() && get_option( 'thread_comments' ) ) {
 		wp_enqueue_script( 'comment-reply' );
@@ -106,7 +112,7 @@ add_action( 'wp_enqueue_scripts', function () {
 
 // Pré-carrega as fontes principais (melhora a primeira pintura).
 add_action( 'wp_head', function () {
-	foreach ( array( 'jost-latin-400-normal', 'cormorant-garamond-latin-500-normal' ) as $f ) {
+	foreach ( array( 'jost-latin-wght-normal', 'cormorant-garamond-latin-wght-normal' ) as $f ) {
 		echo '<link rel="preload" href="' . esc_url( LORIE_THEME_URI . '/assets/fonts/' . $f . '.woff2' ) . '" as="font" type="font/woff2" crossorigin>' . "\n";
 	}
 	echo '<meta name="theme-color" content="#FBF6EF">' . "\n";
@@ -182,8 +188,8 @@ function lorie_product_categories() {
 		'hide_empty' => false,
 		'parent'     => 0,
 		'exclude'    => array( (int) get_option( 'default_product_cat' ) ),
-		'orderby'    => 'meta_value_num',
-		'meta_key'   => 'order', // phpcs:ignore
+		// Ordem definida no painel; categorias novas (ainda sem ordem) entram em vez de sumir.
+		'menu_order' => 'ASC',
 	) );
 	return is_wp_error( $terms ) ? array() : $terms;
 }

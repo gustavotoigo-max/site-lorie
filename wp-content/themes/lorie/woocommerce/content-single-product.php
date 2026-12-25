@@ -20,8 +20,12 @@ $images = array_values( array_filter( array_merge( array( $product->get_image_id
 $cats   = wc_get_product_terms( $product->get_id(), 'product_cat', array( 'fields' => 'all' ) );
 $days   = lorie_production_days( $product );
 $attrs  = array_filter( $product->get_attributes(), fn( $a ) => $a->get_visible() );
+$ready  = lorie_is_ready( $product );
+$made   = 'Produção em até ' . (int) $days . ' dias';
+$specs  = $attrs || lorie_product_details( $product );
+$opened = false; // A primeira seção que existir abre sozinha; as vazias nem aparecem.
 ?>
-<div id="product-<?php the_ID(); ?>" <?php wc_product_class( 'pdp', $product ); ?>>
+<div id="product-<?php the_ID(); ?>" <?php wc_product_class( $images ? 'pdp' : 'pdp pdp--nophoto', $product ); ?>>
 	<div class="container">
 		<?php woocommerce_breadcrumb(); ?>
 		<div class="pdp__grid">
@@ -29,7 +33,7 @@ $attrs  = array_filter( $product->get_attributes(), fn( $a ) => $a->get_visible(
 				<div class="swiper pdp__main" data-pdp-main>
 					<div class="swiper-wrapper">
 						<?php foreach ( $images ? $images : array( 0 ) as $img ) : ?>
-							<div class="swiper-slide pdp__slide">
+							<div class="swiper-slide pdp__slide" data-img-id="<?php echo (int) $img; ?>">
 								<?php if ( $img ) : ?>
 									<a href="<?php echo esc_url( wp_get_attachment_image_url( $img, 'full' ) ); ?>" data-zoom>
 										<?php echo wp_get_attachment_image( $img, 'woocommerce_single', false, array( 'class' => 'pdp__img' ) ); ?>
@@ -78,24 +82,24 @@ $attrs  = array_filter( $product->get_attributes(), fn( $a ) => $a->get_visible(
 
 				<ul class="pdp__trust">
 					<li><?php echo lorie_icon( 'hand', 20 ); // phpcs:ignore ?><span><strong>Feito à mão</strong> por uma artesã</span></li>
-					<li><?php echo lorie_icon( 'clock', 20 ); // phpcs:ignore ?><span><strong><?php echo $product->managing_stock() && $product->get_stock_quantity() > 0 ? 'Pronta entrega' : 'Produção em até ' . (int) $days . ' dias'; ?></strong></span></li>
+					<li><?php echo lorie_icon( 'clock', 20 ); // phpcs:ignore ?><span><strong data-ready-line data-ready="Pronta entrega" data-made="<?php echo esc_attr( $made ); ?>" data-initial="<?php echo esc_attr( $ready ? 'Pronta entrega' : $made ); ?>"><?php echo esc_html( $ready ? 'Pronta entrega' : $made ); ?></strong></span></li>
 					<li><?php echo lorie_icon( 'truck', 20 ); // phpcs:ignore ?><span><strong>Envio rastreado</strong> para todo o Brasil</span></li>
 				</ul>
 
 				<div class="accordion">
 					<?php if ( $product->get_description() ) : ?>
-						<details open>
+						<details<?php echo $opened ? '' : ' open'; $opened = true; ?>>
 							<summary>Descrição <?php echo lorie_icon( 'chev-d', 18 ); // phpcs:ignore ?></summary>
 							<div class="accordion__body prose"><?php echo wp_kses_post( apply_filters( 'the_content', $product->get_description() ) ); ?></div>
 						</details>
 					<?php endif; ?>
-					<?php if ( $attrs ) : ?>
-						<details>
-							<summary>Cores e tamanhos <?php echo lorie_icon( 'chev-d', 18 ); // phpcs:ignore ?></summary>
+					<?php if ( $specs ) : ?>
+						<details<?php echo $opened ? '' : ' open'; $opened = true; ?>>
+							<summary>Detalhes da peça <?php echo lorie_icon( 'chev-d', 18 ); // phpcs:ignore ?></summary>
 							<div class="accordion__body"><?php wc_display_product_attributes( $product ); ?></div>
 						</details>
 					<?php endif; ?>
-					<details>
+					<details<?php echo $opened ? '' : ' open'; $opened = true; ?>>
 						<summary>Prazo, envio e trocas <?php echo lorie_icon( 'chev-d', 18 ); // phpcs:ignore ?></summary>
 						<div class="accordion__body prose">
 							<p>Peças sob encomenda ficam prontas em até <strong><?php echo (int) $days; ?> dias</strong> após a confirmação do pagamento. Peças de pronta entrega são enviadas em até 2 dias úteis.</p>

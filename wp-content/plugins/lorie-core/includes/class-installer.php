@@ -160,6 +160,8 @@ class Lorie_Installer {
 			'woocommerce_checkout_address_2_field'           => 'optional',
 			'woocommerce_enable_coupons'                     => 'yes',
 			'woocommerce_coming_soon'                        => 'no',
+			// Rastreio de origem do pedido: usa cookies de rastreamento e scripts em todas as páginas.
+			'woocommerce_feature_order_attribution_enabled'  => 'no',
 			'woocommerce_store_pages_only'                   => 'no',
 			'woocommerce_weight_unit'                        => 'kg',
 			'woocommerce_dimension_unit'                     => 'cm',

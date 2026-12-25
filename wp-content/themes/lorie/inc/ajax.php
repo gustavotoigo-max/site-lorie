@@ -5,9 +5,18 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$lorie_wc_ajax = array( 'lorie_cart', 'lorie_add', 'lorie_qty', 'lorie_quick', 'lorie_search', 'lorie_wishlist' );
+$lorie_wc_ajax = array( 'lorie_cart', 'lorie_add', 'lorie_qty', 'lorie_quick', 'lorie_search', 'lorie_wishlist', 'lorie_nonce' );
 foreach ( $lorie_wc_ajax as $a ) {
 	add_action( 'wc_ajax_' . $a, 'lorie_ajax_' . substr( $a, 6 ) );
+}
+
+/**
+ * Código de segurança novo para os formulários (newsletter, cadastro, link de acesso).
+ * Usado quando a página veio do cache com o código vencido; nunca é guardado em cache.
+ */
+function lorie_ajax_nonce() {
+	nocache_headers();
+	wp_send_json_success( array( 'nonce' => wp_create_nonce( 'lorie_front' ) ) );
 }
 
 function lorie_cart_count() {
@@ -124,7 +133,8 @@ function lorie_ajax_add() {
 	}
 	wc_clear_notices();
 	do_action( 'woocommerce_ajax_added_to_cart', $product_id );
-	lorie_cart_response( array( 'message' => 'Adicionado ao carrinho' ) );
+	// O plugin pode acrescentar dados à resposta (ex.: o que o Pixel do Meta precisa saber da peça).
+	lorie_cart_response( (array) apply_filters( 'lorie_added_to_cart_response', array( 'message' => 'Adicionado ao carrinho' ), $product_id, $variation_id, $qty ) );
 }
 
 function lorie_ajax_qty() {
@@ -155,7 +165,12 @@ function lorie_ajax_quick() {
 	get_template_part( 'template-parts/quick-view' );
 	$html = ob_get_clean();
 	wp_reset_postdata();
-	wp_send_json_success( array( 'html' => $html ) );
+	wp_send_json_success( array(
+		'html'     => $html,
+		'variable' => $product->is_type( 'variable' ),
+		// Modelos do script de variações (o main.js só insere se a página ainda não tiver).
+		'tpl'      => $product->is_type( 'variable' ) ? lorie_variation_templates() : '',
+	) );
 }
 
 function lorie_ajax_search() {

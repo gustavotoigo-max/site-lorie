@@ -1,0 +1,5 @@
+/* Entrada do build do CSS do Swiper (veja scripts/build.mjs). As setas são do próprio tema. */
+@import "swiper/css";
+@import "swiper/css/pagination";
+@import "swiper/css/effect-fade";
+@import "swiper/css/thumbs";

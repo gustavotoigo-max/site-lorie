@@ -84,7 +84,7 @@ class Lorie_Refunds {
 			$order->update_meta_data( '_lorie_pay_status', $async ? 'refunding' : 'refunded' );
 			$order->update_meta_data( '_lorie_refund_id', $refund->get_id() );
 			$order->save();
-			lorie_order_log( $order, $async ? 'Reembolso enviado ao provedor; aguardando confirmação.' : 'Reembolso concluído (pagamento de teste).' );
+			lorie_order_log( $order, $async ? 'Reembolso enviado ao provedor; aguardando confirmação.' : 'Reembolso concluído.' );
 
 			return $async
 				? 'Reembolso solicitado. Ele aparecerá como concluído quando o provedor confirmar.'

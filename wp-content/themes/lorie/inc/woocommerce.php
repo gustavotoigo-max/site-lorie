@@ -83,13 +83,21 @@ function lorie_product_badges( $product ) {
 	if ( ! $product->is_in_stock() ) {
 		$out[] = '<span class="badge badge--out">Esgotado</span>';
 	} elseif ( $product->is_on_sale() ) {
-		$reg  = (float) $product->get_regular_price();
-		$sale = (float) $product->get_sale_price();
+		$pct = 0;
 		if ( $product->is_type( 'variable' ) ) {
-			$reg  = (float) $product->get_variation_regular_price( 'max' );
-			$sale = (float) $product->get_variation_sale_price( 'min' );
+			// Cada opção pode ter o seu preço: mostra o maior desconto entre elas.
+			$prices = $product->get_variation_prices();
+			foreach ( $prices['regular_price'] as $vid => $reg ) {
+				$now = (float) ( $prices['price'][ $vid ] ?? $reg );
+				if ( (float) $reg > 0 && $now < (float) $reg ) {
+					$pct = max( $pct, round( ( (float) $reg - $now ) / (float) $reg * 100 ) );
+				}
+			}
+		} else {
+			$reg  = (float) $product->get_regular_price();
+			$sale = (float) $product->get_sale_price();
+			$pct  = $reg > 0 ? round( ( $reg - $sale ) / $reg * 100 ) : 0;
 		}
-		$pct   = $reg > 0 ? round( ( $reg - $sale ) / $reg * 100 ) : 0;
 		$out[] = '<span class="badge badge--sale">' . ( $pct ? '−' . $pct . '%' : 'Oferta' ) . '</span>';
 	}
 	$created = $product->get_date_created();
@@ -203,6 +211,66 @@ add_filter( 'woocommerce_dropdown_variation_attribute_options_html', function ( 
 }, 10, 2 );
 
 add_filter( 'woocommerce_reset_variations_link', fn() => '<a class="reset_variations" href="#">Limpar escolha</a>' );
+
+// Peças com preços diferentes por cor/tamanho: "A partir de R$ X" no lugar de uma faixa de preços.
+add_filter( 'woocommerce_variable_price_html', function ( $html, $product ) {
+	$prices = $product->get_variation_prices( true );
+	if ( empty( $prices['price'] ) ) {
+		return $html;
+	}
+	$min = (float) min( $prices['price'] );
+	$max = (float) max( $prices['price'] );
+	return $min === $max ? $html : '<small class="price__from">A partir de</small> ' . wc_price( $min );
+}, 10, 2 );
+
+// Dados extras de cada opção para o main.js: a foto própria (se houver) e se está pronta para envio.
+add_filter( 'woocommerce_available_variation', function ( $data, $product, $variation ) {
+	$data['lorie_img']   = (int) $variation->get_image_id( 'edit' );
+	$data['lorie_ready'] = lorie_is_ready( $variation );
+	return $data;
+}, 10, 3 );
+
+// Texto de disponibilidade no vocabulário da loja.
+add_filter( 'woocommerce_get_availability_text', function ( $text, $product ) {
+	if ( ! $product->is_in_stock() ) {
+		return 'Esgotado';
+	}
+	if ( lorie_is_ready( $product ) && ! $product->is_type( 'variable' ) ) {
+		$qty = (int) $product->get_stock_quantity();
+		return 1 === $qty ? 'Pronta entrega · última unidade' : 'Pronta entrega · ' . $qty . ' disponíveis';
+	}
+	return $text;
+}, 10, 2 );
+
+/** A peça (ou a opção) está pronta para envio? Numa peça com opções, só quando todas estão. */
+function lorie_is_ready( $product ) {
+	if ( $product->is_type( 'variable' ) ) {
+		$children = $product->get_visible_children();
+		foreach ( $children as $child_id ) {
+			$child = wc_get_product( $child_id );
+			if ( ! $child || ! lorie_is_ready( $child ) ) {
+				return false;
+			}
+		}
+		return (bool) $children;
+	}
+	return $product->managing_stock() && $product->get_stock_quantity() > 0;
+}
+
+/** Detalhes opcionais da peça (material, medidas, cuidados); só entram os que foram preenchidos. */
+function lorie_product_details( $product ) {
+	$rows = array();
+	foreach ( array( '_lorie_material' => 'Material', '_lorie_measures' => 'Medidas', '_lorie_care' => 'Cuidados' ) as $key => $label ) {
+		$value = trim( (string) $product->get_meta( $key ) );
+		if ( '' !== $value ) {
+			$rows[ $key ] = array( 'label' => $label, 'value' => wpautop( esc_html( $value ) ) );
+		}
+	}
+	return $rows;
+}
+add_filter( 'woocommerce_display_product_attributes', fn( $rows, $product ) => lorie_product_details( $product ) + $rows, 10, 2 );
+// Peso e medidas do pacote servem só para o frete; não aparecem na página da peça.
+add_filter( 'wc_product_enable_dimensions_display', '__return_false' );
 
 // Página do produto: prazo de produção.
 function lorie_production_days( $product ) {

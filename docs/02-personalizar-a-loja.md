@@ -14,6 +14,14 @@ Tudo pelo painel do WordPress, sem mexer em código.
 
 ### Passo 4 — Cadastrar as peças reais
 **Lorié › Novo produto**: nome, descrição, fotos (a primeira é a principal; arraste para reordenar), cores, tamanhos, preço, categoria e estoque (vazio = feito sob encomenda). As combinações cor × tamanho são criadas sozinhas.
+
+Quando a peça tem cor ou tamanho, aparece o quadro **Opções da peça**:
+- **Foto de cada cor:** clique na foto que mostra aquela cor. No site, a foto muda quando a cliente escolhe a cor.
+- **Preço e estoque de cada opção:** preencha só a linha que for diferente (ex.: tamanho G mais caro). Em branco, vale o preço da peça. "Peças prontas" em branco é sob encomenda; **0** aparece como esgotada.
+- **Vender:** desligue na combinação que você não faz (ex.: a cor Rosé não existe no G).
+
+**Detalhes da peça** (material, medidas, cuidados) e **Envio** (peso e tamanho do pacote) são opcionais. O que ficar em branco simplesmente não aparece no site, sem deixar espaço vazio. Para criar uma categoria nova, digite o nome em "Nova categoria" e clique em **Adicionar**.
+
 Para remover as peças de exemplo: **Lorié › Produtos** › **Excluir** em cada uma.
 
 ### Passo 5 — Instagram

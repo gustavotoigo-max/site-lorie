@@ -10,10 +10,13 @@ Revise **Trocas e devoluções** (inclui o direito de arrependimento de 7 dias) 
 Fotos reais nos slides, na seção história e no Quem somos; peças de exemplo removidas; história da dona escrita.
 
 ### Passo 4 — Contato funcionando
-WhatsApp correto em **Lorié › Configurações**, e-mail SMTP testado (guia 4), login com Google ativo (guia 3).
+WhatsApp correto em **Lorié › Configurações**, e-mail SMTP testado (guia 4), remetente com e-mail do domínio e um **Enviar teste** recebido em **Lorié › E-mails** ([guia 11](11-emails.md)), login com Google ativo (guia 3).
 
 ### Passo 5 — Pagamento
-Enquanto não houver pagamento oficial, deixe claro para as clientes que a loja está em testes (o aviso no carrinho e no rodapé já faz isso). Quando o Mercado Pago entrar, **desligue** o pagamento de teste em **Lorié › Pagamentos**.
+Em **Lorié › Pagamentos**, ligue o Pix direto e/ou o Mercado Pago ([guia 7](07-pagamentos.md)), faça uma compra e um reembolso de valor baixo em cada um e **desligue** o pagamento de teste: com ele ligado, quem souber o código conclui um pedido sem pagar.
 
-### Passo 6 — Teste de ponta a ponta
+### Passo 6 — Instagram
+Link da bio colado no perfil. Se for marcar peças nos posts ou anunciar, catálogo e Pixel configurados e a Política de privacidade atualizada ([guia 10](10-instagram-e-meta.md)).
+
+### Passo 7 — Teste de ponta a ponta
 No celular e no computador: cadastrar, comprar, receber e-mails, ver o pedido em Encomendas, gerar etiqueta, marcar como enviado e conferir o rastreio em "Minha conta".

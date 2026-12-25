@@ -30,7 +30,7 @@ $pay   = class_exists( 'Lorie_Payments' ) ? Lorie_Payments::get() : array( 'test
 <footer class="site-footer">
 	<div class="container site-footer__grid">
 		<div class="site-footer__brand">
-			<img src="<?php echo esc_url( lorie_img( 'logo-stack-light.png' ) ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" width="180" height="155" loading="lazy">
+			<img src="<?php echo esc_url( lorie_img( 'logo-stack-light.webp' ) ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" width="180" height="155" loading="lazy">
 			<p><?php echo esc_html( lorie_mod( 'lorie_footer_text' ) ); ?></p>
 			<div class="social">
 				<a href="<?php echo esc_url( $insta ); ?>" target="_blank" rel="noopener" aria-label="Instagram"><?php echo lorie_icon( 'instagram' ); // phpcs:ignore ?></a>
@@ -79,7 +79,7 @@ $pay   = class_exists( 'Lorie_Payments' ) ? Lorie_Payments::get() : array( 'test
 		</div>
 	</div>
 	<div class="container site-footer__bottom">
-		<p>© <?php echo esc_html( gmdate( 'Y' ) ); ?> <?php echo esc_html( get_bloginfo( 'name' ) ); ?> · <?php echo esc_html( lorie_opt( 'tagline', get_bloginfo( 'description' ) ) ); ?></p>
+		<p>© <?php echo esc_html( gmdate( 'Y' ) ); ?> <?php echo esc_html( get_bloginfo( 'name' ) ); ?> · <?php echo esc_html( lorie_opt( 'tagline', get_bloginfo( 'description' ) ) ); ?><?php if ( apply_filters( 'lorie_marketing_cookies', false ) ) : ?> · <a class="site-footer__cookies" href="#" data-cookie-open>Preferências de cookies</a><?php endif; ?></p>
 		<?php if ( lorie_mod( 'lorie_legal' ) ) : ?><p class="site-footer__legal"><?php echo esc_html( lorie_mod( 'lorie_legal' ) ); ?></p><?php endif; ?>
 	</div>
 </footer>
@@ -93,7 +93,7 @@ $pay   = class_exists( 'Lorie_Payments' ) ? Lorie_Payments::get() : array( 'test
 <!-- Menu mobile -->
 <div class="mobile-menu" id="mobile-menu" data-mobile-menu hidden>
 	<div class="mobile-menu__head">
-		<img src="<?php echo esc_url( lorie_img( 'logo-wordmark.png' ) ); ?>" alt="" height="40">
+		<img src="<?php echo esc_url( lorie_img( 'logo-wordmark.webp' ) ); ?>" alt="" width="148" height="40" loading="lazy">
 		<button type="button" class="icon-btn" data-menu-close aria-label="Fechar menu"><?php echo lorie_icon( 'close' ); // phpcs:ignore ?></button>
 	</div>
 	<nav aria-label="Menu"><?php lorie_menu( 'primary', 'mobile-menu__list' ); ?></nav>
@@ -155,10 +155,25 @@ $pay   = class_exists( 'Lorie_Payments' ) ? Lorie_Payments::get() : array( 'test
 
 <div class="toast" data-toast role="status" aria-live="polite"></div>
 
+<?php
+// Com o Pixel do Meta ligado no painel, o aviso pede a escolha da visitante (LGPD).
+$lorie_mkt     = (bool) apply_filters( 'lorie_marketing_cookies', false );
+$lorie_privacy = get_privacy_policy_url() ? get_privacy_policy_url() : home_url( '/politica-de-privacidade/' );
+?>
+<?php if ( $lorie_mkt ) : ?>
+<div class="cookie cookie--choice" data-cookie data-cookie-mkt hidden role="dialog" aria-label="Cookies">
+	<p>Usamos cookies essenciais para o carrinho e o login. Com a sua permissão, usamos também cookies de divulgação (Instagram/Facebook) para medir nossos anúncios. <a href="<?php echo esc_url( $lorie_privacy ); ?>">Política de privacidade</a>.</p>
+	<div class="cookie__actions">
+		<button type="button" class="btn btn--ghost btn--sm" data-cookie-no>Só os essenciais</button>
+		<button type="button" class="btn btn--primary btn--sm" data-cookie-ok>Aceitar</button>
+	</div>
+</div>
+<?php else : ?>
 <div class="cookie" data-cookie hidden>
-	<p>Usamos cookies essenciais para o carrinho e o login funcionarem. Saiba mais na <a href="<?php echo esc_url( get_privacy_policy_url() ? get_privacy_policy_url() : home_url( '/politica-de-privacidade/' ) ); ?>">Política de privacidade</a>.</p>
+	<p>Usamos cookies essenciais para o carrinho e o login funcionarem. Saiba mais na <a href="<?php echo esc_url( $lorie_privacy ); ?>">Política de privacidade</a>.</p>
 	<button type="button" class="btn btn--primary btn--sm" data-cookie-ok>Entendi</button>
 </div>
+<?php endif; ?>
 
 <?php wp_footer(); ?>
 </body>
