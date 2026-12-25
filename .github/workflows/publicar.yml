@@ -62,7 +62,7 @@ jobs:
           # Conexão sempre cifrada e com o certificado do servidor conferido.
           # As duas primeiras entradas (cd) garantem que a conta FTP abre em wp-content;
           # se abrir em outra pasta, a publicação para antes de enviar qualquer arquivo.
-          lftp --env-password -u "$FTP_USUARIO" -e "
+          lftp -c "
             set cmd:fail-exit true;
             set net:max-retries 3;
             set net:timeout 30;
@@ -73,6 +73,7 @@ jobs:
             set ssl:verify-certificate true;
             set ssl:check-hostname true;
             set ssl:ca-file /etc/ssl/certs/ca-certificates.crt;
+            open --env-password -u \"$FTP_USUARIO\" \"$FTP_SERVIDOR\";
             cd themes;
             cd ../plugins;
             cd ..;
@@ -83,4 +84,4 @@ jobs:
               --exclude-glob .DS_Store --exclude-glob Thumbs.db \
               wp-content/plugins/lorie-core plugins/lorie-core;
             bye
-          " "$FTP_SERVIDOR"
+          "
